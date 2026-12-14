@@ -7,6 +7,7 @@ from repopilot import __version__
 from repopilot.config import Settings, get_settings
 from repopilot.errors import RepoPilotError
 from repopilot.logging import configure_logging
+from repopilot.routes import health
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -26,6 +27,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             status_code=exc.status_code,
             content={"error": exc.code, "detail": exc.message},
         )
+
+    application.include_router(health.router)
 
     return application
 
