@@ -7,7 +7,13 @@ class RepoPilotError(Exception):
     code: str = "repopilot_error"
     status_code: int = 500
 
-    def __init__(self, message: str, *, code: str | None = None, status_code: int | None = None) -> None:
+    def __init__(
+        self,
+        message: str,
+        *,
+        code: str | None = None,
+        status_code: int | None = None,
+    ) -> None:
         super().__init__(message)
         self.message = message
         if code is not None:
