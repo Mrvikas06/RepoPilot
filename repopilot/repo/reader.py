@@ -12,11 +12,24 @@ DEFAULT_MAX_FILE_BYTES = 100_000
 
 
 @dataclass(frozen=True)
+class SkippedFile:
+    """Metadata describing why a repository file was skipped."""
+
+    path: str
+    reason: str
+
+
+@dataclass(frozen=True)
 class RepoReadResult:
     """Result of reading tracked repository files safely."""
 
     files: dict[str, str] = field(default_factory=dict)
-    not_shown: list[str] = field(default_factory=list)
+    skipped: list[SkippedFile] = field(default_factory=list)
+
+    @property
+    def not_shown(self) -> list[str]:
+        """Return skipped file paths in order."""
+        return [item.path for item in self.skipped]
 
 
 def is_binary_bytes(data: bytes) -> bool:
@@ -40,36 +53,36 @@ def read_repository_files(
     """Read tracked text files in `ws`, skipping secrets, `.git`, binaries, and oversized files."""
     candidates = only if only is not None else list_tracked_files(ws)
     files: dict[str, str] = {}
-    not_shown: list[str] = []
+    skipped: list[SkippedFile] = []
     used_chars = 0
 
     for rel in candidates:
         if is_secret_path(rel):
-            not_shown.append(rel)
+            skipped.append(SkippedFile(rel, "secret"))
             continue
         try:
             if is_git_internal_path(ws, rel):
-                not_shown.append(rel)
+                skipped.append(SkippedFile(rel, "git_internal"))
                 continue
             path = resolve_safe_path(ws, rel)
             if path.stat().st_size > max_file_bytes:
-                not_shown.append(rel)
+                skipped.append(SkippedFile(rel, "file_too_large"))
                 continue
             raw = path.read_bytes()
         except (RepositoryAccessError, OSError):
-            not_shown.append(rel)
+            skipped.append(SkippedFile(rel, "unreadable"))
             continue
 
         if is_binary_bytes(raw):
-            not_shown.append(rel)
+            skipped.append(SkippedFile(rel, "binary"))
             continue
 
         text = raw.decode("utf-8")
         if used_chars + len(text) > max_chars:
-            not_shown.append(rel)
+            skipped.append(SkippedFile(rel, "total_size_cap"))
             continue
 
         files[rel] = text
         used_chars += len(text)
 
-    return RepoReadResult(files=files, not_shown=not_shown)
+    return RepoReadResult(files=files, skipped=skipped)

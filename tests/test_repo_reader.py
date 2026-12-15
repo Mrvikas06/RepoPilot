@@ -52,3 +52,22 @@ def test_read_repository_files_caps_total_and_file_size(tmp_path: Path) -> None:
     result = read_repository_files(tmp_path, max_chars=20, max_file_bytes=30)
     assert list(result.files) == ["a.py"]
     assert set(result.not_shown) == {"b.py", "huge.py"}
+
+
+def test_read_repository_files_reports_skip_reasons(tmp_path: Path) -> None:
+    _commit_files(
+        tmp_path,
+        {
+            ".env": b"SECRET=1\n",
+            "app.py": b"print('ok')\n",
+            "bin.dat": b"\x00\x01",
+            "big.txt": b"x" * 100,
+        },
+    )
+    result = read_repository_files(tmp_path, max_file_bytes=50)
+    reasons = {item.path: item.reason for item in result.skipped}
+    assert reasons == {
+        ".env": "secret",
+        "bin.dat": "binary",
+        "big.txt": "file_too_large",
+    }
