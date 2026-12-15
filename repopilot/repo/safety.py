@@ -18,3 +18,19 @@ def resolve_safe_path(ws: str | Path, rel: str) -> Path:
     if not candidate.is_relative_to(root):
         raise RepositoryAccessError(f"Blocked path traversal: {rel}")
     return candidate
+
+
+def is_git_internal_path(ws: str | Path, rel: str) -> bool:
+    """Return True if `rel` targets `.git` or any nested `.git` directory."""
+    root = Path(ws).resolve()
+    candidate = resolve_safe_path(root, rel)
+    parts = candidate.relative_to(root).parts
+    return ".git" in parts
+
+
+def ensure_writable_path(ws: str | Path, rel: str) -> Path:
+    """Resolve a writable path inside `ws`, blocking any `.git` directory writes."""
+    candidate = resolve_safe_path(ws, rel)
+    if is_git_internal_path(ws, rel):
+        raise RepositoryAccessError(f"Blocked .git write: {rel}")
+    return candidate
