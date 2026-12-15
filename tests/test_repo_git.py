@@ -68,3 +68,17 @@ def test_list_tracked_files_excludes_untracked(tmp_path: Path) -> None:
     _init_repo(tmp_path)
     (tmp_path / "untracked.py").write_text("x = 1\n", encoding="utf-8")
     assert list_tracked_files(tmp_path) == ["README.md"]
+
+
+def test_dirty_tree_rejection_for_modified_and_staged_files(tmp_path: Path) -> None:
+    _init_repo(tmp_path)
+
+    # Unstaged modification
+    (tmp_path / "README.md").write_text("modified\n", encoding="utf-8")
+    with pytest.raises(RepositoryAccessError):
+        ensure_clean_tree(tmp_path)
+
+    # Staged modification
+    subprocess.run(["git", "-C", str(tmp_path), "add", "README.md"], check=True)
+    with pytest.raises(RepositoryAccessError):
+        ensure_clean_tree(tmp_path)
