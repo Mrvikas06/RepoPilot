@@ -15,11 +15,31 @@ def test_resolve_safe_path_allows_nested_file(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     "bad",
-    ["", "../secret.txt", "a/../../outside.txt", "/etc/passwd", "a\x00b"],
+    [
+        "",
+        "../secret.txt",
+        r"..\secret.txt",
+        "a/../../outside.txt",
+        "/etc/passwd",
+        "C:/Windows/System32/cmd.exe",
+        "a\x00b",
+    ],
 )
 def test_resolve_safe_path_blocks_traversal(tmp_path: Path, bad: str) -> None:
     with pytest.raises(RepositoryAccessError):
         resolve_safe_path(tmp_path, bad)
+
+
+def test_resolve_safe_path_blocks_symlink_escape(tmp_path: Path) -> None:
+    outside = tmp_path.parent / "outside_target.txt"
+    outside.write_text("secret", encoding="utf-8")
+    link = tmp_path / "escape.txt"
+    try:
+        link.symlink_to(outside)
+    except OSError:
+        pytest.skip("Symlink creation requires elevated privileges on this host")
+    with pytest.raises(RepositoryAccessError):
+        resolve_safe_path(tmp_path, "escape.txt")
 
 
 @pytest.mark.parametrize(
