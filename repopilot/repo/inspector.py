@@ -1,5 +1,6 @@
 """Repository language, framework, and dependency inspection."""
 
+import json
 import re
 import tomllib
 from collections.abc import Iterable, Mapping
@@ -88,4 +89,26 @@ def parse_python_dependencies(files: Mapping[str, str]) -> list[str]:
                             pkg = _extract_package_name(item)
                             if pkg:
                                 deps.add(pkg)
+    return sorted(deps)
+
+
+def parse_node_dependencies(files: Mapping[str, str]) -> list[str]:
+    """Extract sorted Node package names from package.json files."""
+    deps: set[str] = set()
+    for rel, content in files.items():
+        name = PurePosixPath(rel.replace("\\", "/")).name.lower()
+        if name != "package.json":
+            continue
+        try:
+            data = json.loads(content)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(data, dict):
+            continue
+        for section in ("dependencies", "devDependencies"):
+            block = data.get(section)
+            if isinstance(block, dict):
+                for pkg_name in block:
+                    if isinstance(pkg_name, str) and pkg_name.strip():
+                        deps.add(pkg_name.strip())
     return sorted(deps)

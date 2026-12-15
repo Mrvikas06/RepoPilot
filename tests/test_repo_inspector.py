@@ -3,6 +3,7 @@
 from repopilot.repo.inspector import (
     detect_frameworks,
     detect_languages,
+    parse_node_dependencies,
     parse_python_dependencies,
 )
 
@@ -25,3 +26,14 @@ def test_parse_python_dependencies_reads_requirements_and_pyproject() -> None:
         ),
     }
     assert parse_python_dependencies(files) == ["fastapi", "pydantic", "sqlalchemy", "uvicorn"]
+
+
+def test_parse_node_dependencies_reads_package_json() -> None:
+    files = {
+        "web/package.json": (
+            '{"dependencies": {"next": "15.0.0", "react": "19.0.0"}, '
+            '"devDependencies": {"tailwindcss": "^4.0.0"}}'
+        ),
+        "broken/package.json": "{not valid json",
+    }
+    assert parse_node_dependencies(files) == ["next", "react", "tailwindcss"]
