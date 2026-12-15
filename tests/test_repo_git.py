@@ -6,7 +6,13 @@ from pathlib import Path
 import pytest
 
 from repopilot.errors import RepositoryAccessError
-from repopilot.repo.git_ops import ensure_clean_tree, get_base_commit, is_clean_tree, run_git
+from repopilot.repo.git_ops import (
+    ensure_clean_tree,
+    get_base_commit,
+    is_clean_tree,
+    list_tracked_files,
+    run_git,
+)
 
 
 def _init_repo(path: Path) -> None:
@@ -56,3 +62,9 @@ def test_get_base_commit_returns_sha(tmp_path: Path) -> None:
     sha = get_base_commit(tmp_path)
     assert len(sha) == 40
     assert all(c in "0123456789abcdef" for c in sha)
+
+
+def test_list_tracked_files_excludes_untracked(tmp_path: Path) -> None:
+    _init_repo(tmp_path)
+    (tmp_path / "untracked.py").write_text("x = 1\n", encoding="utf-8")
+    assert list_tracked_files(tmp_path) == ["README.md"]

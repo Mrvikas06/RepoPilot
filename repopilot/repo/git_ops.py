@@ -44,3 +44,11 @@ def get_base_commit(ws: str | Path) -> str:
     if len(sha) != 40:
         raise RepositoryAccessError(f"Unexpected HEAD commit hash: {sha!r}")
     return sha
+
+
+def list_tracked_files(ws: str | Path) -> list[str]:
+    """Return sorted tracked repository file paths relative to `ws`."""
+    raw = run_git(ws, "ls-files", "-z")
+    if not raw:
+        return []
+    return sorted(path for path in raw.split("\x00") if path)
