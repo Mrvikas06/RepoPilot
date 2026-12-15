@@ -1,6 +1,8 @@
 """Repository language, framework, and dependency inspection."""
 
-from collections.abc import Iterable
+import re
+import tomllib
+from collections.abc import Iterable, Mapping
 from pathlib import PurePosixPath
 
 LANGUAGE_EXTENSIONS: dict[str, str] = {
@@ -52,3 +54,38 @@ def detect_frameworks(paths: Iterable[str]) -> list[str]:
         if name in FRAMEWORK_CONFIGS:
             found.add(FRAMEWORK_CONFIGS[name])
     return sorted(found)
+
+
+def _extract_package_name(requirement: str) -> str | None:
+    cleaned = requirement.split("#", 1)[0].split(";", 1)[0].strip()
+    if not cleaned or cleaned.startswith(("-", "--")):
+        return None
+    match = re.match(r"^([A-Za-z0-9][A-Za-z0-9._-]*)", cleaned)
+    return match.group(1).lower() if match else None
+
+
+def parse_python_dependencies(files: Mapping[str, str]) -> list[str]:
+    """Extract sorted Python package names from requirements files and pyproject.toml."""
+    deps: set[str] = set()
+    for rel, content in files.items():
+        name = PurePosixPath(rel.replace("\\", "/")).name.lower()
+        if name.startswith("requirements") and name.endswith(".txt"):
+            for line in content.splitlines():
+                pkg = _extract_package_name(line)
+                if pkg:
+                    deps.add(pkg)
+        elif name == "pyproject.toml":
+            try:
+                data = tomllib.loads(content)
+            except tomllib.TOMLDecodeError:
+                continue
+            project = data.get("project")
+            if isinstance(project, dict):
+                raw_deps = project.get("dependencies", [])
+                if isinstance(raw_deps, list):
+                    for item in raw_deps:
+                        if isinstance(item, str):
+                            pkg = _extract_package_name(item)
+                            if pkg:
+                                deps.add(pkg)
+    return sorted(deps)

@@ -1,6 +1,10 @@
 """Tests for repository language, framework, and dependency detection."""
 
-from repopilot.repo.inspector import detect_frameworks, detect_languages
+from repopilot.repo.inspector import (
+    detect_frameworks,
+    detect_languages,
+    parse_python_dependencies,
+)
 
 
 def test_detect_languages_maps_extensions_and_sorts() -> None:
@@ -11,3 +15,13 @@ def test_detect_languages_maps_extensions_and_sorts() -> None:
 def test_detect_frameworks_identifies_config_files() -> None:
     paths = ["pyproject.toml", "alembic.ini", "web/next.config.ts", "Dockerfile"]
     assert detect_frameworks(paths) == ["Alembic", "Docker", "Next.js", "Python Project"]
+
+
+def test_parse_python_dependencies_reads_requirements_and_pyproject() -> None:
+    files = {
+        "requirements.txt": "# comment\nfastapi==0.168.0\nuvicorn[standard]>=0.50\n-r base.txt\n",
+        "pyproject.toml": (
+            '[project]\nname = "demo"\ndependencies = ["pydantic>=2.0", "SQLAlchemy"]\n'
+        ),
+    }
+    assert parse_python_dependencies(files) == ["fastapi", "pydantic", "sqlalchemy", "uvicorn"]
