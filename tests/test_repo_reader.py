@@ -71,3 +71,22 @@ def test_read_repository_files_reports_skip_reasons(tmp_path: Path) -> None:
         "bin.dat": "binary",
         "big.txt": "file_too_large",
     }
+
+
+def test_read_repository_files_never_exposes_secret_contents(tmp_path: Path) -> None:
+    _commit_files(
+        tmp_path,
+        {
+            ".env": b"API_KEY=supersecret",
+            ".env.local": b"DB_PASS=secret",
+            ".npmrc": b"//registry.npmjs.org/:_authToken=secret",
+            "keys/private.key": b"PRIVATE KEY",
+            "certs/ca.pem": b"CERTIFICATE",
+            "credentials.json": b'{"token": "secret"}',
+            "src/main.py": b"print('safe')\n",
+        },
+    )
+    result = read_repository_files(tmp_path)
+    assert result.files == {"src/main.py": "print('safe')\n"}
+    assert all(item.reason == "secret" for item in result.skipped)
+    assert len(result.skipped) == 6
