@@ -24,3 +24,15 @@ def run_git(ws: str | Path, *args: str, timeout: int = 30) -> str:
         detail = exc.stderr.strip() if isinstance(exc, subprocess.CalledProcessError) else str(exc)
         raise RepositoryAccessError(f"Git command failed ({' '.join(args)}): {detail}") from exc
     return completed.stdout.strip()
+
+
+def is_clean_tree(ws: str | Path) -> bool:
+    """Return True when the repository has no uncommitted or untracked changes."""
+    return run_git(ws, "status", "--porcelain") == ""
+
+
+def ensure_clean_tree(ws: str | Path) -> None:
+    """Raise RepositoryAccessError if the working tree has uncommitted changes."""
+    status = run_git(ws, "status", "--porcelain")
+    if status:
+        raise RepositoryAccessError("Workspace must be a clean, disposable clone")

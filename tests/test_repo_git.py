@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from repopilot.errors import RepositoryAccessError
-from repopilot.repo.git_ops import run_git
+from repopilot.repo.git_ops import ensure_clean_tree, is_clean_tree, run_git
 
 
 def _init_repo(path: Path) -> None:
@@ -38,3 +38,14 @@ def test_run_git_disables_repository_hooks(tmp_path: Path) -> None:
     hook.write_text("#!/bin/sh\necho PWNED > hook_ran.txt\nexit 1\n", encoding="utf-8")
     assert run_git(tmp_path, "config", "--get", "core.hooksPath") == "/dev/null"
     assert not (tmp_path / "hook_ran.txt").exists()
+
+
+def test_clean_tree_check_passes_and_rejects_dirty(tmp_path: Path) -> None:
+    _init_repo(tmp_path)
+    assert is_clean_tree(tmp_path) is True
+    ensure_clean_tree(tmp_path)
+
+    (tmp_path / "dirty.txt").write_text("x", encoding="utf-8")
+    assert is_clean_tree(tmp_path) is False
+    with pytest.raises(RepositoryAccessError):
+        ensure_clean_tree(tmp_path)
