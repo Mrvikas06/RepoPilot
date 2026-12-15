@@ -1,36 +1,82 @@
 # RepoPilot AI
 
-RepoPilot AI analyzes an authorized repository, fixes confirmed defects, verifies changes in a network-isolated sandbox, runs an independent review, and commits or opens a Pull Request only after explicit human approval of the exact diff.
+RepoPilot AI is an automated engineering assistant that analyzes an authorized repository, identifies confirmed defects, implements targeted fixes, verifies changes in a network-isolated sandbox, runs an independent review, and commits or opens a Pull Request only after explicit human approval of the exact diff.
 
-## Core principles
+## Overview
 
-- **No unapproved commits or pushes**: nothing is committed or pushed without human approval of the exact tree, commit plan, and verification report.
-- **Untrusted repository content**: repository files are treated as untrusted data; untrusted code runs only inside a restricted sandbox without network access.
-- **Deterministic verification and Git**: verification, approval checks, and Git operations are plain deterministic code outside LLM control.
+RepoPilot AI separates LLM reasoning from deterministic execution:
 
-## Quickstart (CLI core)
+- **Structured LLM agents** (`analyst`, `auditor`, `planner`, `engineer`, `reviewer`) operate strictly on text payloads and return typed Pydantic schemas. They have no direct access to disk, shell, or Git.
+- **Deterministic services** handle repository reading, path validation, sandboxed test execution, approval hash verification, and Git branching/committing.
+- **Human-in-the-loop approval** pauses the LangGraph workflow before any commit or push, requiring explicit approval of the exact Git tree hash, commit plan hash, and verification report hash.
 
-    pip install -r requirements.txt
-    export OPENAI_API_KEY=... REPOPILOT_MODEL=<model name>
-    python -m pytest -q
-    python cli.py /path/to/clean-clone "pytest -q" <image-with-your-deps>
+## Security and Safety Guarantees
 
-Use a disposable clone. Without `--push` nothing leaves your machine. The sandbox has no network, so the image must already contain the project's dependencies.
+- **No unapproved commits or pushes**: Nothing is committed or pushed without human approval matching the exact reviewed tree, plan, and report digests.
+- **Untrusted repository isolation**: Repository contents are wrapped as untrusted data and never executed outside a restricted sandbox without network access.
+- **Git hook protection**: Repository Git commands execute with `core.hooksPath=/dev/null` and `GIT_TERMINAL_PROMPT=0`, and require a clean working tree (`ensure_clean_tree`).
+- **Path and `.git` isolation**: Path traversal, null bytes, outside-root symlinks, and writes inside `.git/` are blocked.
+- **Secret filtering**: Files matching `.env`, `.pem`, `.key`, `id_rsa`, `id_ed25519`, `credentials`, `.npmrc`, `.pypirc`, or `.netrc` are skipped and never exposed to prompts.
+- **Binary and size caps**: Binary or non-UTF-8 files are skipped; individual files are capped at `100,000` bytes (`DEFAULT_MAX_FILE_BYTES`) and total prompt text at `200,000` characters (`DEFAULT_MAX_CHARS`).
 
-## Project layout
+## Project Structure
 
-- `core.py` — deterministic file access, sandbox verification, approval checks, and Git operations
-- `agents.py` — structured LLM agent schemas and runner (`analyst`, `auditor`, `planner`, `engineer`, `reviewer`)
-- `graph.py` — LangGraph orchestration pipeline with human-in-the-loop interrupt
-- `cli.py` — local terminal runner
-- `repopilot/` — FastAPI service, configuration, logging, database, and migrations
-- `tests/` — automated test suite
+- `core.py` — Deterministic file access, sandbox verification, approval validation, and Git operations.
+- `agents.py` — Pydantic output schemas and OpenAI structured-output runner for the five agents.
+- `graph.py` — LangGraph state machine (`analyze` -> `plan` -> `implement` -> `check` -> `package` -> `approval` -> `deliver`).
+- `cli.py` — Local terminal runner for disposable clones.
+- `repopilot/` — FastAPI application, configuration (`config.py`), JSON logging (`logging.py`), domain errors (`errors.py`), SQLAlchemy database helpers (`db.py`), health routes (`routes/health.py`), and safe repository access (`repo/`).
+- `migrations/` — Alembic migration environment.
+- `tests/` — Automated unit and integration test suite.
 
-## Repository access limits
+## Getting Started
 
-- **Git safety**: all Git commands run with `core.hooksPath=/dev/null` and `GIT_TERMINAL_PROMPT=0`; workspaces must have a clean working tree (`ensure_clean_tree`).
-- **Path & `.git` isolation**: path traversal, null bytes, outside-root symlinks, and writes inside `.git/` are blocked.
-- **Secret filtering**: files matching `.env`, `.pem`, `.key`, `id_rsa`, `id_ed25519`, `credentials`, `.npmrc`, `.pypirc`, or `.netrc` are skipped and never read into prompts.
-- **Binary & size caps**: binary or non-UTF-8 files are skipped; individual files are capped at `100,000` bytes (`DEFAULT_MAX_FILE_BYTES`) and total prompt text at `200,000` characters (`DEFAULT_MAX_CHARS`).
+### Prerequisites
 
+- Python 3.11+
+- Git
+- Docker and Docker Compose (for containerized API, PostgreSQL, and sandboxed verification)
 
+### Local Setup
+
+Create a virtual environment and install pinned dependencies:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate  # Windows PowerShell: .venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+cp .env.example .env
+```
+
+### Running the CLI Pipeline
+
+Run against a clean, disposable clone using a Docker image that already contains the target project's dependencies (the verification sandbox runs with `--network=none`):
+
+```bash
+export OPENAI_API_KEY=your_api_key
+export REPOPILOT_MODEL=gpt-4.1-mini
+python cli.py /path/to/clean-clone "pytest -q" <image-with-your-deps>
+```
+
+Without `--push`, nothing leaves your machine.
+
+### Running the API and PostgreSQL
+
+Start PostgreSQL and the FastAPI service with Docker Compose:
+
+```bash
+docker compose up --build
+```
+
+Available endpoints:
+
+- `GET /health` — Service liveness check.
+- `GET /health/db` — PostgreSQL connectivity check.
+
+### Linting, Type Checking, and Tests
+
+```bash
+ruff check repopilot tests
+mypy repopilot
+pytest
+```
