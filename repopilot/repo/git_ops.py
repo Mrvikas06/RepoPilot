@@ -36,3 +36,11 @@ def ensure_clean_tree(ws: str | Path) -> None:
     status = run_git(ws, "status", "--porcelain")
     if status:
         raise RepositoryAccessError("Workspace must be a clean, disposable clone")
+
+
+def get_base_commit(ws: str | Path) -> str:
+    """Return the full 40-character commit SHA of HEAD."""
+    sha = run_git(ws, "rev-parse", "--verify", "HEAD")
+    if len(sha) != 40:
+        raise RepositoryAccessError(f"Unexpected HEAD commit hash: {sha!r}")
+    return sha
