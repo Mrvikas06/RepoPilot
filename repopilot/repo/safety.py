@@ -4,6 +4,24 @@ from pathlib import Path, PurePosixPath
 
 from repopilot.errors import RepositoryAccessError
 
+SECRET_PATTERNS: tuple[str, ...] = (
+    ".env",
+    ".pem",
+    ".key",
+    "id_rsa",
+    "id_ed25519",
+    "credentials",
+    ".npmrc",
+    ".pypirc",
+    ".netrc",
+)
+
+
+def is_secret_path(rel: str) -> bool:
+    """Return True if a file path matches a secret filename pattern."""
+    name = PurePosixPath(rel.replace("\\", "/")).name.lower()
+    return any(pattern in name for pattern in SECRET_PATTERNS)
+
 
 def resolve_safe_path(ws: str | Path, rel: str) -> Path:
     """Resolve `rel` inside `ws`, blocking traversal and outside-root escapes."""
