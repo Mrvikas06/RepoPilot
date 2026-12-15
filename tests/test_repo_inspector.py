@@ -37,3 +37,20 @@ def test_parse_node_dependencies_reads_package_json() -> None:
         "broken/package.json": "{not valid json",
     }
     assert parse_node_dependencies(files) == ["next", "react", "tailwindcss"]
+
+
+def test_language_and_dependency_edge_cases() -> None:
+    assert detect_languages(["README.md", "Makefile", "SRC/MAIN.PY", "cmd/main.go"]) == [
+        "Go",
+        "Python",
+    ]
+    assert detect_frameworks(["unknown.cfg", "DOCKERFILE", "sub/tailwind.config.js"]) == [
+        "Docker",
+        "Tailwind CSS",
+    ]
+    assert parse_python_dependencies(
+        {
+            "requirements-dev.txt": 'pytest>=8.0; python_version >= "3.11" # test runner\n',
+            "pyproject.toml": "not = [valid toml",
+        }
+    ) == ["pytest"]
