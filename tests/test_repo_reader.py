@@ -1,0 +1,40 @@
+"""Tests for safe repository file reading."""
+
+import subprocess
+from pathlib import Path
+
+from repopilot.repo.reader import is_binary_bytes, read_repository_files
+
+
+def _commit_files(root: Path, files: dict[str, bytes]) -> None:
+    for args in (
+        ["init", "-q"],
+        ["config", "user.email", "test@repopilot.local"],
+        ["config", "user.name", "Test User"],
+    ):
+        subprocess.run(["git", "-C", str(root), *args], check=True)
+    for rel, content in files.items():
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(root), "commit", "-qm", "init"], check=True)
+
+
+def test_is_binary_bytes_detects_null_and_invalid_utf8() -> None:
+    assert is_binary_bytes(b"print('ok')\n") is False
+    assert is_binary_bytes(b"\x89PNG\r\n\x1a\n\x00") is True
+    assert is_binary_bytes(b"\xff\xfe\xfd") is True
+
+
+def test_read_repository_files_skips_binary_files(tmp_path: Path) -> None:
+    _commit_files(
+        tmp_path,
+        {
+            "app.py": b"def ok():\n    return True\n",
+            "logo.png": b"\x89PNG\r\n\x1a\n\x00\x01",
+        },
+    )
+    result = read_repository_files(tmp_path)
+    assert list(result.files) == ["app.py"]
+    assert "logo.png" in result.not_shown
