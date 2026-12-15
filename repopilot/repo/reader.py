@@ -7,6 +7,9 @@ from repopilot.errors import RepositoryAccessError
 from repopilot.repo.git_ops import list_tracked_files
 from repopilot.repo.safety import is_git_internal_path, is_secret_path, resolve_safe_path
 
+DEFAULT_MAX_CHARS = 200_000
+DEFAULT_MAX_FILE_BYTES = 100_000
+
 
 @dataclass(frozen=True)
 class RepoReadResult:
@@ -30,11 +33,15 @@ def is_binary_bytes(data: bytes) -> bool:
 def read_repository_files(
     ws: str | Path,
     only: list[str] | None = None,
+    *,
+    max_chars: int = DEFAULT_MAX_CHARS,
+    max_file_bytes: int = DEFAULT_MAX_FILE_BYTES,
 ) -> RepoReadResult:
-    """Read tracked text files in `ws`, skipping secrets, `.git`, and binary files."""
+    """Read tracked text files in `ws`, skipping secrets, `.git`, binaries, and oversized files."""
     candidates = only if only is not None else list_tracked_files(ws)
     files: dict[str, str] = {}
     not_shown: list[str] = []
+    used_chars = 0
 
     for rel in candidates:
         if is_secret_path(rel):
@@ -45,6 +52,9 @@ def read_repository_files(
                 not_shown.append(rel)
                 continue
             path = resolve_safe_path(ws, rel)
+            if path.stat().st_size > max_file_bytes:
+                not_shown.append(rel)
+                continue
             raw = path.read_bytes()
         except (RepositoryAccessError, OSError):
             not_shown.append(rel)
@@ -54,6 +64,12 @@ def read_repository_files(
             not_shown.append(rel)
             continue
 
-        files[rel] = raw.decode("utf-8")
+        text = raw.decode("utf-8")
+        if used_chars + len(text) > max_chars:
+            not_shown.append(rel)
+            continue
+
+        files[rel] = text
+        used_chars += len(text)
 
     return RepoReadResult(files=files, not_shown=not_shown)

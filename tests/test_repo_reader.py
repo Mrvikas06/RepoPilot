@@ -38,3 +38,17 @@ def test_read_repository_files_skips_binary_files(tmp_path: Path) -> None:
     result = read_repository_files(tmp_path)
     assert list(result.files) == ["app.py"]
     assert "logo.png" in result.not_shown
+
+
+def test_read_repository_files_caps_total_and_file_size(tmp_path: Path) -> None:
+    _commit_files(
+        tmp_path,
+        {
+            "a.py": b"x" * 10,
+            "b.py": b"y" * 15,
+            "huge.py": b"z" * 50,
+        },
+    )
+    result = read_repository_files(tmp_path, max_chars=20, max_file_bytes=30)
+    assert list(result.files) == ["a.py"]
+    assert set(result.not_shown) == {"b.py", "huge.py"}
