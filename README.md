@@ -26,3 +26,11 @@ Use a disposable clone. Without `--push` nothing leaves your machine. The sandbo
 - `repopilot/` — FastAPI service, configuration, logging, database, and migrations
 - `tests/` — automated test suite
 
+## Repository access limits
+
+- **Git safety**: all Git commands run with `core.hooksPath=/dev/null` and `GIT_TERMINAL_PROMPT=0`; workspaces must have a clean working tree (`ensure_clean_tree`).
+- **Path & `.git` isolation**: path traversal, null bytes, outside-root symlinks, and writes inside `.git/` are blocked.
+- **Secret filtering**: files matching `.env`, `.pem`, `.key`, `id_rsa`, `id_ed25519`, `credentials`, `.npmrc`, `.pypirc`, or `.netrc` are skipped and never read into prompts.
+- **Binary & size caps**: binary or non-UTF-8 files are skipped; individual files are capped at `100,000` bytes (`DEFAULT_MAX_FILE_BYTES`) and total prompt text at `200,000` characters (`DEFAULT_MAX_CHARS`).
+
+
