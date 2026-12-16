@@ -19,6 +19,11 @@ def require_evidence(findings: Iterable[Finding]) -> list[Finding]:
     return [f for f in findings if has_evidence(f)]
 
 
+def filter_confirmed(findings: Iterable[Finding]) -> list[Finding]:
+    """Keep only findings marked as confirmed."""
+    return [f for f in findings if f.confirmed]
+
+
 def run_auditor(
     payload: dict[str, Any],
     analysis: Analysis,

@@ -1,6 +1,6 @@
 """Tests for the Auditor agent node and finding filters."""
 
-from repopilot.agents.auditor import require_evidence, run_auditor
+from repopilot.agents.auditor import filter_confirmed, require_evidence, run_auditor
 from repopilot.agents.client import FakeModelClient
 from repopilot.agents.schemas import Analysis, Audit, Finding
 from repopilot.config import Settings
@@ -37,3 +37,9 @@ def test_require_evidence_drops_findings_without_path_or_evidence() -> None:
     no_evidence = Finding(id="2", kind="bug", path="a.py", evidence="   ", confirmed=True)
     no_path = Finding(id="3", kind="bug", path="", evidence="line 10", confirmed=True)
     assert require_evidence([valid, no_evidence, no_path]) == [valid]
+
+
+def test_filter_confirmed_drops_unconfirmed_findings() -> None:
+    confirmed = Finding(id="1", kind="bug", path="a.py", evidence="x / 0", confirmed=True)
+    speculative = Finding(id="2", kind="bug", path="a.py", evidence="maybe slow", confirmed=False)
+    assert filter_confirmed([confirmed, speculative]) == [confirmed]
