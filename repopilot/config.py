@@ -21,8 +21,20 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://repopilot:repopilot@localhost:5432/repopilot"
     openai_api_key: str | None = None
     repopilot_model: str = "gpt-4.1-mini"
+    repopilot_analyst_model: str | None = None
+    repopilot_auditor_model: str | None = None
+    repopilot_planner_model: str | None = None
+    repopilot_engineer_model: str | None = None
+    repopilot_reviewer_model: str | None = None
+    model_timeout_seconds: float = 60.0
+    model_max_retries: int = 2
     api_host: str = "0.0.0.0"
     api_port: int = 8000
+
+    def model_for(self, agent_name: str) -> str:
+        """Return the configured model name for `agent_name`, falling back to default."""
+        override = getattr(self, f"repopilot_{agent_name.lower()}_model", None)
+        return str(override) if override else self.repopilot_model
 
 
 @lru_cache

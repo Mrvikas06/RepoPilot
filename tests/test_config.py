@@ -24,3 +24,15 @@ def test_settings_env_override(monkeypatch):
     assert settings.log_level == "DEBUG"
     assert settings.repopilot_model == "custom-model"
     get_settings.cache_clear()
+
+
+def test_model_for_uses_agent_override_or_default() -> None:
+    settings = Settings(
+        _env_file=None,
+        repopilot_model="gpt-4.1-mini",
+        repopilot_auditor_model="gpt-4.1",
+    )
+    assert settings.model_for("analyst") == "gpt-4.1-mini"
+    assert settings.model_for("auditor") == "gpt-4.1"
+    assert settings.model_timeout_seconds == 60.0
+    assert settings.model_max_retries == 2
