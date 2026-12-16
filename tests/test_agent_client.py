@@ -4,7 +4,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from repopilot.agents.client import ModelCallError, ModelTimeoutError, OpenAIModelClient
+from repopilot.agents.client import (
+    FakeModelClient,
+    ModelCallError,
+    ModelTimeoutError,
+    OpenAIModelClient,
+)
 from repopilot.agents.schemas import Analysis
 from repopilot.config import Settings
 from repopilot.errors import ConfigurationError, ValidationError
@@ -168,3 +173,28 @@ def test_openai_client_tracks_token_usage_per_agent_and_total() -> None:
     assert client.usage.by_agent["analyst"].input_tokens == 240
     assert client.usage.by_agent["analyst"].output_tokens == 90
     assert client.usage.total.total_tokens == 330
+
+
+def test_fake_model_client_records_calls_and_validates_schema() -> None:
+    expected = Analysis(summary="fake", languages=["Python"])
+    fake = FakeModelClient({"analyst": expected})
+
+    result = fake.parse(
+        agent_name="analyst",
+        model="fake-model",
+        instructions="analyze",
+        user_input="<repo>{}</repo>",
+        schema=Analysis,
+    )
+    assert result == expected
+    assert len(fake.calls) == 1
+    assert fake.usage.total.total_tokens == 15
+
+    with pytest.raises(ValidationError):
+        fake.parse(
+            agent_name="auditor",
+            model="fake-model",
+            instructions="audit",
+            user_input="<repo>{}</repo>",
+            schema=Analysis,
+        )

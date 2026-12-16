@@ -167,3 +167,51 @@ class OpenAIModelClient:
             raise ValidationError(f"{agent_name} returned unexpected schema type")
         self.usage.record(agent_name, _extract_usage(response))
         return parsed
+
+
+@dataclass(frozen=True)
+class RecordedCall:
+    """Captured invocation metadata from FakeModelClient."""
+
+    agent_name: str
+    model: str
+    instructions: str
+    user_input: str
+
+
+class FakeModelClient:
+    """Deterministic in-memory ModelClient for offline tests and fixtures."""
+
+    def __init__(self, responses: dict[str, BaseModel | Callable[[str], BaseModel]]) -> None:
+        self._responses = responses
+        self.calls: list[RecordedCall] = []
+        self.usage = UsageTracker()
+
+    def parse(
+        self,
+        *,
+        agent_name: str,
+        model: str,
+        instructions: str,
+        user_input: str,
+        schema: type[TModel],
+    ) -> TModel:
+        """Return the configured response for `agent_name` and validate its schema."""
+        self.calls.append(
+            RecordedCall(
+                agent_name=agent_name,
+                model=model,
+                instructions=instructions,
+                user_input=user_input,
+            )
+        )
+        if agent_name not in self._responses:
+            raise ValidationError(f"No fake response configured for {agent_name}")
+        entry = self._responses[agent_name]
+        result = entry(user_input) if callable(entry) else entry
+        if not isinstance(result, schema):
+            raise ValidationError(
+                f"Fake response for {agent_name} does not match {schema.__name__}"
+            )
+        self.usage.record(agent_name, TokenUsage(input_tokens=10, output_tokens=5, total_tokens=15))
+        return result
