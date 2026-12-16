@@ -1,0 +1,80 @@
+"""Tests for OpenAI model client wrapper."""
+
+from types import SimpleNamespace
+
+import pytest
+
+from repopilot.agents.client import ModelCallError, OpenAIModelClient
+from repopilot.agents.schemas import Analysis
+from repopilot.config import Settings
+from repopilot.errors import ConfigurationError, ValidationError
+
+
+class _StubResponses:
+    def __init__(self, result: object | None = None, exc: Exception | None = None) -> None:
+        self._result = result
+        self._exc = exc
+        self.calls: list[dict[str, object]] = []
+
+    def parse(self, **kwargs: object) -> object:
+        self.calls.append(kwargs)
+        if self._exc is not None:
+            raise self._exc
+        return self._result
+
+
+class _StubOpenAI:
+    def __init__(self, responses: _StubResponses) -> None:
+        self.responses = responses
+
+
+def test_openai_client_requires_api_key_when_no_sdk_injected() -> None:
+    settings = Settings(_env_file=None, openai_api_key=None)
+    with pytest.raises(ConfigurationError):
+        OpenAIModelClient(settings)
+
+
+def test_openai_client_parses_structured_output() -> None:
+    expected = Analysis(summary="ok", languages=["Python"])
+    stub_responses = _StubResponses(result=SimpleNamespace(output_parsed=expected))
+    settings = Settings(_env_file=None, openai_api_key="test-key")
+    client = OpenAIModelClient(settings, sdk_client=_StubOpenAI(stub_responses))
+
+    parsed = client.parse(
+        agent_name="analyst",
+        model="gpt-4.1-mini",
+        instructions="analyze",
+        user_input="<repo>{}</repo>",
+        schema=Analysis,
+    )
+    assert parsed == expected
+    assert stub_responses.calls[0]["model"] == "gpt-4.1-mini"
+
+
+def test_openai_client_raises_on_missing_output_or_sdk_error() -> None:
+    settings = Settings(_env_file=None, openai_api_key="test-key")
+    empty_client = OpenAIModelClient(
+        settings,
+        sdk_client=_StubOpenAI(_StubResponses(result=SimpleNamespace(output_parsed=None))),
+    )
+    with pytest.raises(ValidationError):
+        empty_client.parse(
+            agent_name="analyst",
+            model="gpt-4.1-mini",
+            instructions="analyze",
+            user_input="<repo>{}</repo>",
+            schema=Analysis,
+        )
+
+    failing_client = OpenAIModelClient(
+        settings,
+        sdk_client=_StubOpenAI(_StubResponses(exc=RuntimeError("boom"))),
+    )
+    with pytest.raises(ModelCallError):
+        failing_client.parse(
+            agent_name="analyst",
+            model="gpt-4.1-mini",
+            instructions="analyze",
+            user_input="<repo>{}</repo>",
+            schema=Analysis,
+        )
