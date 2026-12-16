@@ -11,13 +11,24 @@ from repopilot.errors import ConfigurationError, ValidationError
 
 
 class _StubResponses:
-    def __init__(self, result: object | None = None, exc: Exception | None = None) -> None:
+    def __init__(
+        self,
+        result: object | None = None,
+        exc: Exception | None = None,
+        outcomes: list[object] | None = None,
+    ) -> None:
         self._result = result
         self._exc = exc
+        self._outcomes = list(outcomes) if outcomes is not None else None
         self.calls: list[dict[str, object]] = []
 
     def parse(self, **kwargs: object) -> object:
         self.calls.append(kwargs)
+        if self._outcomes is not None:
+            outcome = self._outcomes.pop(0)
+            if isinstance(outcome, Exception):
+                raise outcome
+            return outcome
         if self._exc is not None:
             raise self._exc
         return self._result
@@ -82,7 +93,12 @@ def test_openai_client_raises_on_missing_output_or_sdk_error() -> None:
 
 
 def test_openai_client_maps_timeout_to_model_timeout_error() -> None:
-    settings = Settings(_env_file=None, openai_api_key="test-key", model_timeout_seconds=12.5)
+    settings = Settings(
+        _env_file=None,
+        openai_api_key="test-key",
+        model_timeout_seconds=12.5,
+        model_max_retries=0,
+    )
     timeout_client = OpenAIModelClient(
         settings,
         sdk_client=_StubOpenAI(_StubResponses(exc=TimeoutError("timed out"))),
@@ -97,3 +113,31 @@ def test_openai_client_maps_timeout_to_model_timeout_error() -> None:
         )
     assert exc_info.value.status_code == 504
     assert "12.5s" in exc_info.value.message
+
+
+def test_openai_client_retries_transient_errors_and_succeeds() -> None:
+    expected = Analysis(summary="recovered", languages=["Python"])
+    sleeps: list[float] = []
+    stub_responses = _StubResponses(
+        outcomes=[
+            TimeoutError("first timeout"),
+            SimpleNamespace(output_parsed=expected),
+        ]
+    )
+    settings = Settings(_env_file=None, openai_api_key="test-key", model_max_retries=2)
+    client = OpenAIModelClient(
+        settings,
+        sdk_client=_StubOpenAI(stub_responses),
+        sleep_fn=sleeps.append,
+        retry_backoff_seconds=0.25,
+    )
+    parsed = client.parse(
+        agent_name="analyst",
+        model="gpt-4.1-mini",
+        instructions="analyze",
+        user_input="<repo>{}</repo>",
+        schema=Analysis,
+    )
+    assert parsed == expected
+    assert len(stub_responses.calls) == 2
+    assert sleeps == [0.25]

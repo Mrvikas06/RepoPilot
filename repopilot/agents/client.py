@@ -1,5 +1,7 @@
 """OpenAI model client wrapper for structured agent responses."""
 
+import time
+from collections.abc import Callable
 from typing import Any, Protocol, TypeVar
 
 from pydantic import BaseModel
@@ -44,13 +46,30 @@ def _is_timeout_error(exc: Exception) -> bool:
     return isinstance(exc, TimeoutError) or exc.__class__.__name__ == "APITimeoutError"
 
 
+def _is_retryable_error(exc: Exception) -> bool:
+    return _is_timeout_error(exc) or exc.__class__.__name__ in {
+        "APIConnectionError",
+        "RateLimitError",
+        "InternalServerError",
+    }
+
+
 class OpenAIModelClient:
     """Wrapper around the OpenAI Python SDK `responses.parse` API."""
 
-    def __init__(self, settings: Settings, sdk_client: Any | None = None) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        sdk_client: Any | None = None,
+        *,
+        sleep_fn: Callable[[float], None] = time.sleep,
+        retry_backoff_seconds: float = 0.5,
+    ) -> None:
         if sdk_client is None and not settings.openai_api_key:
             raise ConfigurationError("OPENAI_API_KEY is required for live model calls")
         self._settings = settings
+        self._sleep = sleep_fn
+        self._retry_backoff = retry_backoff_seconds
         if sdk_client is not None:
             self._client = sdk_client
         else:
@@ -67,22 +86,35 @@ class OpenAIModelClient:
         user_input: str,
         schema: type[TModel],
     ) -> TModel:
-        """Call OpenAI `responses.parse` and validate the structured response."""
-        try:
-            response = self._client.responses.parse(
-                model=model,
-                instructions=instructions,
-                text_format=schema,
-                input=user_input,
-                timeout=self._settings.model_timeout_seconds,
-            )
-        except Exception as exc:
-            if _is_timeout_error(exc):
-                raise ModelTimeoutError(
-                    f"{agent_name} model call timed out after "
-                    f"{self._settings.model_timeout_seconds}s"
-                ) from exc
-            raise ModelCallError(f"{agent_name} model call failed: {exc}") from exc
+        """Call OpenAI `responses.parse` with bounded retries on transient failures."""
+        max_attempts = max(1, self._settings.model_max_retries + 1)
+        last_exc: Exception | None = None
+        response: Any = None
+
+        for attempt in range(1, max_attempts + 1):
+            try:
+                response = self._client.responses.parse(
+                    model=model,
+                    instructions=instructions,
+                    text_format=schema,
+                    input=user_input,
+                    timeout=self._settings.model_timeout_seconds,
+                )
+                break
+            except Exception as exc:
+                last_exc = exc
+                if attempt < max_attempts and _is_retryable_error(exc):
+                    self._sleep(self._retry_backoff * attempt)
+                    continue
+                if _is_timeout_error(exc):
+                    raise ModelTimeoutError(
+                        f"{agent_name} model call timed out after "
+                        f"{self._settings.model_timeout_seconds}s"
+                    ) from exc
+                raise ModelCallError(f"{agent_name} model call failed: {exc}") from exc
+
+        if response is None and last_exc is not None:
+            raise ModelCallError(f"{agent_name} model call failed: {last_exc}") from last_exc
 
         parsed = getattr(response, "output_parsed", None)
         if parsed is None:
