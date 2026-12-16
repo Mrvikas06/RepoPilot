@@ -2,6 +2,7 @@
 
 from repopilot.agents.prompts import (
     ANALYST_PROMPT,
+    AUDITOR_PROMPT,
     UNTRUSTED_REPO_PREAMBLE,
     build_instructions,
     wrap_untrusted_payload,
@@ -28,3 +29,9 @@ def test_analyst_prompt_emphasizes_code_over_readme() -> None:
     full = build_instructions(ANALYST_PROMPT)
     assert "Trust source code" in full
     assert "important files" in full
+
+
+def test_auditor_prompt_requires_evidence_and_trigger() -> None:
+    full = build_instructions(AUDITOR_PROMPT)
+    assert "evidence" in full
+    assert "confirmed=true" in full

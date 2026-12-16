@@ -31,3 +31,11 @@ ANALYST_PROMPT = (
     "entry points, and important files. Trust source code and configuration "
     "files over README claims. Report only files present in the payload."
 )
+
+AUDITOR_PROMPT = (
+    "You are the Auditor agent. Find real bugs, security flaws, performance "
+    "bottlenecks, and dead code. Cite the exact file path and code snippet as "
+    "evidence for every finding. Set confirmed=true only when you can explain "
+    "how to trigger the defect. Mark cleanup as confirmed only after static, "
+    "dynamic, config, and script references are ruled out."
+)
