@@ -33,6 +33,17 @@ class ModelCallError(RepoPilotError):
     status_code = 502
 
 
+class ModelTimeoutError(ModelCallError):
+    """Raised when an upstream model request exceeds its timeout."""
+
+    code = "model_timeout"
+    status_code = 504
+
+
+def _is_timeout_error(exc: Exception) -> bool:
+    return isinstance(exc, TimeoutError) or exc.__class__.__name__ == "APITimeoutError"
+
+
 class OpenAIModelClient:
     """Wrapper around the OpenAI Python SDK `responses.parse` API."""
 
@@ -63,8 +74,14 @@ class OpenAIModelClient:
                 instructions=instructions,
                 text_format=schema,
                 input=user_input,
+                timeout=self._settings.model_timeout_seconds,
             )
         except Exception as exc:
+            if _is_timeout_error(exc):
+                raise ModelTimeoutError(
+                    f"{agent_name} model call timed out after "
+                    f"{self._settings.model_timeout_seconds}s"
+                ) from exc
             raise ModelCallError(f"{agent_name} model call failed: {exc}") from exc
 
         parsed = getattr(response, "output_parsed", None)

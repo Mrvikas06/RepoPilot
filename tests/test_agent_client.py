@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from repopilot.agents.client import ModelCallError, OpenAIModelClient
+from repopilot.agents.client import ModelCallError, ModelTimeoutError, OpenAIModelClient
 from repopilot.agents.schemas import Analysis
 from repopilot.config import Settings
 from repopilot.errors import ConfigurationError, ValidationError
@@ -49,6 +49,7 @@ def test_openai_client_parses_structured_output() -> None:
     )
     assert parsed == expected
     assert stub_responses.calls[0]["model"] == "gpt-4.1-mini"
+    assert stub_responses.calls[0]["timeout"] == 60.0
 
 
 def test_openai_client_raises_on_missing_output_or_sdk_error() -> None:
@@ -78,3 +79,21 @@ def test_openai_client_raises_on_missing_output_or_sdk_error() -> None:
             user_input="<repo>{}</repo>",
             schema=Analysis,
         )
+
+
+def test_openai_client_maps_timeout_to_model_timeout_error() -> None:
+    settings = Settings(_env_file=None, openai_api_key="test-key", model_timeout_seconds=12.5)
+    timeout_client = OpenAIModelClient(
+        settings,
+        sdk_client=_StubOpenAI(_StubResponses(exc=TimeoutError("timed out"))),
+    )
+    with pytest.raises(ModelTimeoutError) as exc_info:
+        timeout_client.parse(
+            agent_name="analyst",
+            model="gpt-4.1-mini",
+            instructions="analyze",
+            user_input="<repo>{}</repo>",
+            schema=Analysis,
+        )
+    assert exc_info.value.status_code == 504
+    assert "12.5s" in exc_info.value.message
