@@ -2,6 +2,7 @@
 
 import time
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from typing import Any, Protocol, TypeVar
 
 from pydantic import BaseModel
@@ -10,6 +11,48 @@ from repopilot.config import Settings
 from repopilot.errors import ConfigurationError, RepoPilotError, ValidationError
 
 TModel = TypeVar("TModel", bound=BaseModel)
+
+
+@dataclass(frozen=True)
+class TokenUsage:
+    """Token counts for a single model call or aggregated run."""
+
+    input_tokens: int = 0
+    output_tokens: int = 0
+    total_tokens: int = 0
+
+
+@dataclass
+class UsageTracker:
+    """Accumulates per-agent and total token usage across model calls."""
+
+    by_agent: dict[str, TokenUsage] = field(default_factory=dict)
+
+    def record(self, agent_name: str, usage: TokenUsage) -> None:
+        prev = self.by_agent.get(agent_name, TokenUsage())
+        self.by_agent[agent_name] = TokenUsage(
+            input_tokens=prev.input_tokens + usage.input_tokens,
+            output_tokens=prev.output_tokens + usage.output_tokens,
+            total_tokens=prev.total_tokens + usage.total_tokens,
+        )
+
+    @property
+    def total(self) -> TokenUsage:
+        return TokenUsage(
+            input_tokens=sum(u.input_tokens for u in self.by_agent.values()),
+            output_tokens=sum(u.output_tokens for u in self.by_agent.values()),
+            total_tokens=sum(u.total_tokens for u in self.by_agent.values()),
+        )
+
+
+def _extract_usage(response: Any) -> TokenUsage:
+    usage = getattr(response, "usage", None)
+    if usage is None:
+        return TokenUsage()
+    inp = int(getattr(usage, "input_tokens", 0) or 0)
+    out = int(getattr(usage, "output_tokens", 0) or 0)
+    total = int(getattr(usage, "total_tokens", inp + out) or (inp + out))
+    return TokenUsage(input_tokens=inp, output_tokens=out, total_tokens=total)
 
 
 class ModelClient(Protocol):
@@ -70,6 +113,7 @@ class OpenAIModelClient:
         self._settings = settings
         self._sleep = sleep_fn
         self._retry_backoff = retry_backoff_seconds
+        self.usage = UsageTracker()
         if sdk_client is not None:
             self._client = sdk_client
         else:
@@ -121,4 +165,5 @@ class OpenAIModelClient:
             raise ValidationError(f"{agent_name} returned no structured output")
         if not isinstance(parsed, schema):
             raise ValidationError(f"{agent_name} returned unexpected schema type")
+        self.usage.record(agent_name, _extract_usage(response))
         return parsed

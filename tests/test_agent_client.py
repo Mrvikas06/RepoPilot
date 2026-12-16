@@ -141,3 +141,30 @@ def test_openai_client_retries_transient_errors_and_succeeds() -> None:
     assert parsed == expected
     assert len(stub_responses.calls) == 2
     assert sleeps == [0.25]
+
+
+def test_openai_client_tracks_token_usage_per_agent_and_total() -> None:
+    expected = Analysis(summary="ok", languages=["Python"])
+    usage = SimpleNamespace(input_tokens=120, output_tokens=45, total_tokens=165)
+    stub = _StubResponses(result=SimpleNamespace(output_parsed=expected, usage=usage))
+    settings = Settings(_env_file=None, openai_api_key="test-key")
+    client = OpenAIModelClient(settings, sdk_client=_StubOpenAI(stub))
+
+    client.parse(
+        agent_name="analyst",
+        model="gpt-4.1-mini",
+        instructions="analyze",
+        user_input="<repo>{}</repo>",
+        schema=Analysis,
+    )
+    client.parse(
+        agent_name="analyst",
+        model="gpt-4.1-mini",
+        instructions="analyze",
+        user_input="<repo>{}</repo>",
+        schema=Analysis,
+    )
+
+    assert client.usage.by_agent["analyst"].input_tokens == 240
+    assert client.usage.by_agent["analyst"].output_tokens == 90
+    assert client.usage.total.total_tokens == 330
