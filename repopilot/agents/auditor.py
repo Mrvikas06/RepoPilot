@@ -1,11 +1,22 @@
 """Auditor agent node and finding validation filters."""
 
+from collections.abc import Iterable
 from typing import Any
 
 from repopilot.agents.client import ModelClient
 from repopilot.agents.prompts import AUDITOR_PROMPT, build_instructions, wrap_untrusted_payload
-from repopilot.agents.schemas import Analysis, Audit
+from repopilot.agents.schemas import Analysis, Audit, Finding
 from repopilot.config import Settings
+
+
+def has_evidence(finding: Finding) -> bool:
+    """Return True when a finding cites both a non-empty path and concrete evidence."""
+    return bool(finding.path.strip()) and bool(finding.evidence.strip())
+
+
+def require_evidence(findings: Iterable[Finding]) -> list[Finding]:
+    """Keep only findings that include non-empty path and evidence."""
+    return [f for f in findings if has_evidence(f)]
 
 
 def run_auditor(
