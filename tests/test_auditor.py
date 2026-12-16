@@ -1,6 +1,12 @@
 """Tests for the Auditor agent node and finding filters."""
 
-from repopilot.agents.auditor import filter_confirmed, require_evidence, run_auditor
+from repopilot.agents.auditor import (
+    clean_findings,
+    deduplicate_findings,
+    filter_confirmed,
+    require_evidence,
+    run_auditor,
+)
 from repopilot.agents.client import FakeModelClient
 from repopilot.agents.schemas import Analysis, Audit, Finding
 from repopilot.config import Settings
@@ -43,3 +49,11 @@ def test_filter_confirmed_drops_unconfirmed_findings() -> None:
     confirmed = Finding(id="1", kind="bug", path="a.py", evidence="x / 0", confirmed=True)
     speculative = Finding(id="2", kind="bug", path="a.py", evidence="maybe slow", confirmed=False)
     assert filter_confirmed([confirmed, speculative]) == [confirmed]
+
+
+def test_deduplicate_findings_keeps_first_unique_entry() -> None:
+    first = Finding(id="1", kind="bug", path="a.py", evidence="return  a - b", confirmed=True)
+    dup = Finding(id="2", kind="bug", path="a.py", evidence="return a - b", confirmed=True)
+    other = Finding(id="3", kind="security", path="a.py", evidence="return a - b", confirmed=True)
+    assert deduplicate_findings([first, dup, other]) == [first, other]
+    assert clean_findings([first, dup]) == [first]

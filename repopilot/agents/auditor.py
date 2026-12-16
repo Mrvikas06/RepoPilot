@@ -24,6 +24,27 @@ def filter_confirmed(findings: Iterable[Finding]) -> list[Finding]:
     return [f for f in findings if f.confirmed]
 
 
+def deduplicate_findings(findings: Iterable[Finding]) -> list[Finding]:
+    """Drop duplicate findings with the same kind, path, and normalized evidence."""
+    seen: set[tuple[str, str, str]] = set()
+    unique: list[Finding] = []
+    for finding in findings:
+        key = (
+            finding.kind,
+            finding.path.replace("\\", "/").strip(),
+            " ".join(finding.evidence.split()).lower(),
+        )
+        if key not in seen:
+            seen.add(key)
+            unique.append(finding)
+    return unique
+
+
+def clean_findings(findings: Iterable[Finding]) -> list[Finding]:
+    """Apply evidence, confirmation, and deduplication filters to audit findings."""
+    return deduplicate_findings(filter_confirmed(require_evidence(findings)))
+
+
 def run_auditor(
     payload: dict[str, Any],
     analysis: Analysis,
