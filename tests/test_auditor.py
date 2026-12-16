@@ -1,0 +1,32 @@
+"""Tests for the Auditor agent node and finding filters."""
+
+from repopilot.agents.auditor import run_auditor
+from repopilot.agents.client import FakeModelClient
+from repopilot.agents.schemas import Analysis, Audit, Finding
+from repopilot.config import Settings
+
+
+def test_run_auditor_passes_analysis_context_and_returns_audit() -> None:
+    analysis = Analysis(summary="math lib", languages=["Python"])
+    expected = Audit(
+        findings=[
+            Finding(
+                id="F-1",
+                kind="bug",
+                path="m.py",
+                evidence="def add(a, b): return a - b",
+                confirmed=True,
+            )
+        ]
+    )
+    fake = FakeModelClient({"auditor": expected})
+    settings = Settings(_env_file=None)
+
+    audit = run_auditor(
+        {"files": {"m.py": "def add(a, b): return a - b"}},
+        analysis,
+        client=fake,
+        settings=settings,
+    )
+    assert audit == expected
+    assert '"analysis":' in fake.calls[0].user_input
