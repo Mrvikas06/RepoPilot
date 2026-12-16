@@ -1,6 +1,7 @@
 """Tests for prompt injection framing and sanitization."""
 
 from repopilot.agents.prompts import (
+    ANALYST_PROMPT,
     UNTRUSTED_REPO_PREAMBLE,
     build_instructions,
     wrap_untrusted_payload,
@@ -21,3 +22,9 @@ def test_build_instructions_prepends_untrusted_preamble() -> None:
     instructions = build_instructions("Analyze the repo.")
     assert instructions.startswith(UNTRUSTED_REPO_PREAMBLE)
     assert instructions.endswith("Analyze the repo.")
+
+
+def test_analyst_prompt_emphasizes_code_over_readme() -> None:
+    full = build_instructions(ANALYST_PROMPT)
+    assert "Trust source code" in full
+    assert "important files" in full

@@ -24,3 +24,10 @@ def wrap_untrusted_payload(payload: dict[str, Any]) -> str:
 def build_instructions(role_prompt: str) -> str:
     """Combine the untrusted-data preamble with an agent-specific role prompt."""
     return f"{UNTRUSTED_REPO_PREAMBLE}{role_prompt}"
+
+
+ANALYST_PROMPT = (
+    "You are the Analyst agent. Map the repository's languages, frameworks, "
+    "entry points, and important files. Trust source code and configuration "
+    "files over README claims. Report only files present in the payload."
+)
