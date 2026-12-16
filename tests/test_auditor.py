@@ -57,3 +57,15 @@ def test_deduplicate_findings_keeps_first_unique_entry() -> None:
     other = Finding(id="3", kind="security", path="a.py", evidence="return a - b", confirmed=True)
     assert deduplicate_findings([first, dup, other]) == [first, other]
     assert clean_findings([first, dup]) == [first]
+
+
+def test_clean_findings_filters_mixed_categories_and_path_variants() -> None:
+    findings = [
+        Finding(id="1", kind="bug", path="src\\app.py", evidence="x  == None", confirmed=True),
+        Finding(id="2", kind="bug", path="src/app.py", evidence="x == None", confirmed=True),
+        Finding(id="3", kind="security", path="src/app.py", evidence="", confirmed=True),
+        Finding(id="4", kind="cleanup", path="src/old.py", evidence="unused", confirmed=False),
+        Finding(id="5", kind="security", path="src/auth.py", evidence="eval(tok)", confirmed=True),
+    ]
+    cleaned = clean_findings(findings)
+    assert [f.id for f in cleaned] == ["1", "5"]
