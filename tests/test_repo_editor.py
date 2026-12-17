@@ -170,3 +170,32 @@ def test_unseen_file_rejection_covers_deletes_and_existing_tests(tmp_path: Path)
             shown_files={"app.py"},
             allowed_files={"app.py"},
         )
+
+
+def test_diff_generation_includes_modify_add_and_delete(tmp_path: Path) -> None:
+    for args in (
+        ["init", "-q"],
+        ["config", "user.email", "test@repopilot.local"],
+        ["config", "user.name", "Test User"],
+    ):
+        subprocess.run(["git", "-C", str(tmp_path), *args], check=True)
+    (tmp_path / "m.py").write_text("def add(a, b): return a - b\n", encoding="utf-8")
+    (tmp_path / "dead.py").write_text("def _unused(): pass\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(tmp_path), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "commit", "-qm", "init"], check=True)
+    base = get_base_commit(tmp_path)
+
+    apply_edits(
+        tmp_path,
+        [
+            Edit(path="m.py", content="def add(a, b): return a + b\n", delete=False),
+            Edit(path="dead.py", content="", delete=True),
+            Edit(path="tests/test_m.py", content="def test_add(): pass\n", delete=False),
+        ],
+        shown_files={"m.py", "dead.py"},
+        allowed_files={"m.py", "dead.py"},
+    )
+    diff = generate_unified_diff(tmp_path, base)
+    assert "diff --git a/m.py b/m.py" in diff
+    assert "deleted file mode" in diff
+    assert "+++ b/tests/test_m.py" in diff
