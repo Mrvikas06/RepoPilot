@@ -124,3 +124,21 @@ def test_generate_unified_diff_outputs_patch(tmp_path: Path) -> None:
     assert "+++ b/m.py" in diff
     assert "-    return a - b" in diff
     assert "+    return a + b" in diff
+
+
+@pytest.mark.parametrize(
+    "unsafe_path",
+    [
+        r"..\escape.py",
+        "C:/Windows/win.ini",
+        "sub/.git/hooks/post-commit",
+        "config/.env.production",
+        "certs/key.pem",
+        "keys/id_ed25519",
+    ],
+)
+def test_edit_path_safety_blocks_traversal_git_and_secrets(
+    tmp_path: Path, unsafe_path: str
+) -> None:
+    with pytest.raises(RepositoryAccessError):
+        apply_edits(tmp_path, [Edit(path=unsafe_path, content="x", delete=False)])
