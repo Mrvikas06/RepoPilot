@@ -80,3 +80,20 @@ def test_apply_edits_rejects_unrelated_file_but_allows_new_test_file(tmp_path: P
         allowed_files={"m.py"},
     )
     assert applied == ["tests/test_m.py"]
+
+
+def test_apply_edits_supports_safe_deletion_and_blocks_missing(tmp_path: Path) -> None:
+    target = tmp_path / "dead.py"
+    target.write_text("unused = 1\n", encoding="utf-8")
+
+    applied = apply_edits(
+        tmp_path,
+        [Edit(path="dead.py", content="", delete=True)],
+        shown_files={"dead.py"},
+        allowed_files={"dead.py"},
+    )
+    assert applied == ["dead.py"]
+    assert not target.exists()
+
+    with pytest.raises(RepositoryAccessError):
+        apply_edits(tmp_path, [Edit(path="missing.py", content="", delete=True)])

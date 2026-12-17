@@ -48,7 +48,12 @@ def apply_edits(
         if allowed is not None and rel not in allowed:
             if target.exists() or not is_test_file_path(rel):
                 raise RepositoryAccessError(f"Edit outside planned task files: {rel}")
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(edit.content, encoding="utf-8")
+        if edit.delete:
+            if not target.exists():
+                raise RepositoryAccessError(f"Cannot delete missing file: {rel}")
+            target.unlink()
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(edit.content, encoding="utf-8")
         applied.append(rel)
     return applied
