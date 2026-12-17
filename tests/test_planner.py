@@ -4,6 +4,7 @@ import pytest
 
 from repopilot.agents.client import FakeModelClient
 from repopilot.agents.planner import (
+    plan_status,
     run_planner,
     validate_commit_messages,
     validate_no_overlapping_files,
@@ -71,3 +72,12 @@ def test_validate_commit_messages_rejects_out_of_bounds_length(bad_message: str)
     )
     with pytest.raises(ValidationError):
         validate_commit_messages(plan)
+
+
+def test_run_planner_handles_empty_findings_without_calling_model() -> None:
+    analysis = Analysis(summary="clean", languages=["Python"])
+    fake = FakeModelClient({})
+    plan = run_planner(analysis, [], client=fake, settings=Settings(_env_file=None))
+    assert plan.tasks == []
+    assert plan_status(plan) == "NOTHING_TO_DO"
+    assert fake.calls == []

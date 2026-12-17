@@ -36,6 +36,11 @@ def validate_commit_messages(
             )
 
 
+def plan_status(plan: Plan) -> str:
+    """Return pipeline status for a plan (`PLANNED` or `NOTHING_TO_DO`)."""
+    return "PLANNED" if plan.tasks else "NOTHING_TO_DO"
+
+
 def run_planner(
     analysis: Analysis,
     findings: list[Finding],
@@ -44,6 +49,8 @@ def run_planner(
     settings: Settings,
 ) -> Plan:
     """Turn confirmed findings into a task plan via the Planner agent."""
+    if not findings:
+        return Plan(tasks=[])
     payload = {
         "analysis": analysis.model_dump(),
         "findings": [f.model_dump() for f in findings],
