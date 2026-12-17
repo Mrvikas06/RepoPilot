@@ -1,12 +1,14 @@
 """Tests for safe file editing and unified diff generation."""
 
+import subprocess
 from pathlib import Path
 
 import pytest
 
 from repopilot.agents.schemas import Edit
 from repopilot.errors import RepositoryAccessError
-from repopilot.repo.editor import apply_edits, is_test_file_path
+from repopilot.repo.editor import apply_edits, generate_unified_diff, is_test_file_path
+from repopilot.repo.git_ops import get_base_commit
 
 
 def test_apply_edits_writes_safe_file(tmp_path: Path) -> None:
@@ -97,3 +99,28 @@ def test_apply_edits_supports_safe_deletion_and_blocks_missing(tmp_path: Path) -
 
     with pytest.raises(RepositoryAccessError):
         apply_edits(tmp_path, [Edit(path="missing.py", content="", delete=True)])
+
+
+def test_generate_unified_diff_outputs_patch(tmp_path: Path) -> None:
+    for args in (
+        ["init", "-q"],
+        ["config", "user.email", "test@repopilot.local"],
+        ["config", "user.name", "Test User"],
+    ):
+        subprocess.run(["git", "-C", str(tmp_path), *args], check=True)
+    (tmp_path / "m.py").write_text("def add(a, b):\n    return a - b\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(tmp_path), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "commit", "-qm", "init"], check=True)
+    base = get_base_commit(tmp_path)
+
+    apply_edits(
+        tmp_path,
+        [Edit(path="m.py", content="def add(a, b):\n    return a + b\n", delete=False)],
+        shown_files={"m.py"},
+        allowed_files={"m.py"},
+    )
+    diff = generate_unified_diff(tmp_path, base)
+    assert "--- a/m.py" in diff
+    assert "+++ b/m.py" in diff
+    assert "-    return a - b" in diff
+    assert "+    return a + b" in diff

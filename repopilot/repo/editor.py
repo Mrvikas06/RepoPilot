@@ -5,6 +5,7 @@ from pathlib import Path, PurePosixPath
 
 from repopilot.agents.schemas import Edit
 from repopilot.errors import RepositoryAccessError
+from repopilot.repo.git_ops import run_git
 from repopilot.repo.safety import ensure_writable_path, is_secret_path
 
 
@@ -57,3 +58,9 @@ def apply_edits(
             target.write_text(edit.content, encoding="utf-8")
         applied.append(rel)
     return applied
+
+
+def generate_unified_diff(ws: str | Path, base_commit: str) -> str:
+    """Stage working-tree changes and return a unified diff against `base_commit`."""
+    run_git(ws, "add", "-A")
+    return run_git(ws, "diff", "--cached", "--no-renames", base_commit)
