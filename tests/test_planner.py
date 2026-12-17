@@ -1,9 +1,12 @@
 """Tests for the Planner agent node and task validation rules."""
 
+import pytest
+
 from repopilot.agents.client import FakeModelClient
-from repopilot.agents.planner import run_planner
+from repopilot.agents.planner import run_planner, validate_no_overlapping_files
 from repopilot.agents.schemas import Analysis, Finding, Plan, Task
 from repopilot.config import Settings
+from repopilot.errors import ValidationError
 
 
 def test_run_planner_returns_plan_from_model_client() -> None:
@@ -24,3 +27,26 @@ def test_run_planner_returns_plan_from_model_client() -> None:
     plan = run_planner(analysis, findings, client=fake, settings=Settings(_env_file=None))
     assert plan == expected
     assert len(fake.calls) == 1
+
+
+def test_validate_no_overlapping_files_rejects_duplicate_file() -> None:
+    plan = Plan(
+        tasks=[
+            Task(
+                id="T1",
+                instruction="Fix bug A",
+                files=["m.py"],
+                acceptance="a",
+                commit_message="Fix bug A",
+            ),
+            Task(
+                id="T2",
+                instruction="Fix bug B",
+                files=["m.py"],
+                acceptance="b",
+                commit_message="Fix bug B",
+            ),
+        ]
+    )
+    with pytest.raises(ValidationError):
+        validate_no_overlapping_files(plan)
