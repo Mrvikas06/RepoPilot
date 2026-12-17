@@ -81,3 +81,27 @@ def test_run_planner_handles_empty_findings_without_calling_model() -> None:
     assert plan.tasks == []
     assert plan_status(plan) == "NOTHING_TO_DO"
     assert fake.calls == []
+
+
+def test_planner_normalizes_overlapping_paths_and_allows_four_word_message() -> None:
+    overlapping = Plan(
+        tasks=[
+            Task(
+                id="T1",
+                instruction="Fix a",
+                files=["src\\m.py"],
+                acceptance="ok",
+                commit_message="Fix addition bug now",
+            ),
+            Task(
+                id="T2",
+                instruction="Fix b",
+                files=["src/m.py"],
+                acceptance="ok",
+                commit_message="Update math",
+            ),
+        ]
+    )
+    validate_commit_messages(overlapping)
+    with pytest.raises(ValidationError):
+        validate_no_overlapping_files(overlapping)
