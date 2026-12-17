@@ -3,7 +3,11 @@
 import pytest
 
 from repopilot.agents.client import FakeModelClient
-from repopilot.agents.planner import run_planner, validate_no_overlapping_files
+from repopilot.agents.planner import (
+    run_planner,
+    validate_commit_messages,
+    validate_no_overlapping_files,
+)
 from repopilot.agents.schemas import Analysis, Finding, Plan, Task
 from repopilot.config import Settings
 from repopilot.errors import ValidationError
@@ -50,3 +54,20 @@ def test_validate_no_overlapping_files_rejects_duplicate_file() -> None:
     )
     with pytest.raises(ValidationError):
         validate_no_overlapping_files(plan)
+
+
+@pytest.mark.parametrize("bad_message", ["", "   ", "This commit message has way too many words"])
+def test_validate_commit_messages_rejects_out_of_bounds_length(bad_message: str) -> None:
+    plan = Plan(
+        tasks=[
+            Task(
+                id="T1",
+                instruction="Fix bug",
+                files=["m.py"],
+                acceptance="ok",
+                commit_message=bad_message,
+            )
+        ]
+    )
+    with pytest.raises(ValidationError):
+        validate_commit_messages(plan)

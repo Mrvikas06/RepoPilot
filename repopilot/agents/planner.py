@@ -20,6 +20,22 @@ def validate_no_overlapping_files(plan: Plan) -> None:
             seen[norm] = task.id
 
 
+def validate_commit_messages(
+    plan: Plan,
+    *,
+    min_words: int = 1,
+    max_words: int = 4,
+) -> None:
+    """Require each task commit message to have between `min_words` and `max_words` words."""
+    for task in plan.tasks:
+        words = task.commit_message.strip().split()
+        if not (min_words <= len(words) <= max_words):
+            raise ValidationError(
+                f"Task {task.id} commit_message must be {min_words}-{max_words} words: "
+                f"{task.commit_message!r}"
+            )
+
+
 def run_planner(
     analysis: Analysis,
     findings: list[Finding],
@@ -40,4 +56,5 @@ def run_planner(
         schema=Plan,
     )
     validate_no_overlapping_files(plan)
+    validate_commit_messages(plan)
     return plan
