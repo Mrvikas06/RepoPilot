@@ -142,3 +142,31 @@ def test_edit_path_safety_blocks_traversal_git_and_secrets(
 ) -> None:
     with pytest.raises(RepositoryAccessError):
         apply_edits(tmp_path, [Edit(path=unsafe_path, content="x", delete=False)])
+
+
+def test_unseen_file_rejection_covers_deletes_and_existing_tests(tmp_path: Path) -> None:
+    (tmp_path / "secret_logic.py").write_text("keep = True\n", encoding="utf-8")
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_existing.py").write_text("def test_x(): pass\n", encoding="utf-8")
+
+    with pytest.raises(RepositoryAccessError):
+        apply_edits(
+            tmp_path,
+            [Edit(path="secret_logic.py", content="", delete=True)],
+            shown_files=set(),
+        )
+    assert (tmp_path / "secret_logic.py").exists()
+
+    with pytest.raises(RepositoryAccessError):
+        apply_edits(
+            tmp_path,
+            [
+                Edit(
+                    path="tests/test_existing.py",
+                    content="def test_x(): assert False\n",
+                    delete=False,
+                )
+            ],
+            shown_files={"app.py"},
+            allowed_files={"app.py"},
+        )
