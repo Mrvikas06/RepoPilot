@@ -51,3 +51,32 @@ def test_is_test_file_path_recognizes_test_conventions(tmp_path: Path) -> None:
     )
     assert applied == ["tests/test_regression.py"]
     assert (tmp_path / "tests" / "test_regression.py").exists()
+
+
+def test_apply_edits_rejects_unrelated_file_but_allows_new_test_file(tmp_path: Path) -> None:
+    (tmp_path / "m.py").write_text("a = 1\n", encoding="utf-8")
+    (tmp_path / "other.py").write_text("b = 2\n", encoding="utf-8")
+
+    with pytest.raises(RepositoryAccessError):
+        apply_edits(
+            tmp_path,
+            [Edit(path="other.py", content="b = 99\n", delete=False)],
+            shown_files={"m.py", "other.py"},
+            allowed_files={"m.py"},
+        )
+
+    with pytest.raises(RepositoryAccessError):
+        apply_edits(
+            tmp_path,
+            [Edit(path="new_module.py", content="x = 1\n", delete=False)],
+            shown_files={"m.py"},
+            allowed_files={"m.py"},
+        )
+
+    applied = apply_edits(
+        tmp_path,
+        [Edit(path="tests/test_m.py", content="def test_m(): pass\n", delete=False)],
+        shown_files={"m.py"},
+        allowed_files={"m.py"},
+    )
+    assert applied == ["tests/test_m.py"]

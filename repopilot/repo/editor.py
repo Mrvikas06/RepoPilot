@@ -32,9 +32,11 @@ def apply_edits(
     edits: Sequence[Edit],
     *,
     shown_files: Collection[str] | None = None,
+    allowed_files: Collection[str] | None = None,
 ) -> list[str]:
-    """Apply `edits` inside `ws`, rejecting edits to existing files not in `shown_files`."""
+    """Apply `edits` inside `ws`, enforcing seen-file and task-scope boundaries."""
     shown = {_normalize_rel(p) for p in shown_files} if shown_files is not None else None
+    allowed = {_normalize_rel(p) for p in allowed_files} if allowed_files is not None else None
     applied: list[str] = []
     for edit in edits:
         rel = _normalize_rel(edit.path)
@@ -43,6 +45,9 @@ def apply_edits(
         target = ensure_writable_path(ws, rel)
         if target.exists() and shown is not None and rel not in shown:
             raise RepositoryAccessError(f"Engineer never saw existing file: {rel}")
+        if allowed is not None and rel not in allowed:
+            if target.exists() or not is_test_file_path(rel):
+                raise RepositoryAccessError(f"Edit outside planned task files: {rel}")
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(edit.content, encoding="utf-8")
         applied.append(rel)
