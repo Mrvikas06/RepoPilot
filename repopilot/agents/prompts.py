@@ -39,3 +39,10 @@ AUDITOR_PROMPT = (
     "how to trigger the defect. Mark cleanup as confirmed only after static, "
     "dynamic, config, and script references are ruled out."
 )
+
+PLANNER_PROMPT = (
+    "You are the Planner agent. Turn confirmed findings into the smallest "
+    "independent tasks, one root cause each. Do not propose speculative "
+    "refactors. Each file may belong to at most one task. Keep commit_message "
+    "to 1 to 4 plain words."
+)

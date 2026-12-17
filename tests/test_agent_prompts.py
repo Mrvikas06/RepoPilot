@@ -3,6 +3,7 @@
 from repopilot.agents.prompts import (
     ANALYST_PROMPT,
     AUDITOR_PROMPT,
+    PLANNER_PROMPT,
     UNTRUSTED_REPO_PREAMBLE,
     build_instructions,
     wrap_untrusted_payload,
@@ -35,3 +36,9 @@ def test_auditor_prompt_requires_evidence_and_trigger() -> None:
     full = build_instructions(AUDITOR_PROMPT)
     assert "evidence" in full
     assert "confirmed=true" in full
+
+
+def test_planner_prompt_enforces_independent_tasks() -> None:
+    full = build_instructions(PLANNER_PROMPT)
+    assert "smallest independent tasks" in full
+    assert "at most one task" in full
