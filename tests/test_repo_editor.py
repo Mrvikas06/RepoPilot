@@ -6,7 +6,7 @@ import pytest
 
 from repopilot.agents.schemas import Edit
 from repopilot.errors import RepositoryAccessError
-from repopilot.repo.editor import apply_edits
+from repopilot.repo.editor import apply_edits, is_test_file_path
 
 
 def test_apply_edits_writes_safe_file(tmp_path: Path) -> None:
@@ -30,3 +30,24 @@ def test_apply_edits_rejects_unseen_existing_file(tmp_path: Path) -> None:
             shown_files={"visible.py"},
         )
     assert (tmp_path / "hidden.py").read_text(encoding="utf-8") == "secret_logic = 1\n"
+
+
+def test_is_test_file_path_recognizes_test_conventions(tmp_path: Path) -> None:
+    assert is_test_file_path("tests/test_math.py") is True
+    assert is_test_file_path("test_regression.py") is True
+    assert is_test_file_path("web/Button.test.tsx") is True
+    assert is_test_file_path("src/app.py") is False
+
+    applied = apply_edits(
+        tmp_path,
+        [
+            Edit(
+                path="tests/test_regression.py",
+                content="def test_ok(): assert True\n",
+                delete=False,
+            )
+        ],
+        shown_files={"src/app.py"},
+    )
+    assert applied == ["tests/test_regression.py"]
+    assert (tmp_path / "tests" / "test_regression.py").exists()

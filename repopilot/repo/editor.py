@@ -1,7 +1,7 @@
 """Safe file edit application and unified diff generation."""
 
 from collections.abc import Collection, Sequence
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from repopilot.agents.schemas import Edit
 from repopilot.errors import RepositoryAccessError
@@ -10,6 +10,21 @@ from repopilot.repo.safety import ensure_writable_path, is_secret_path
 
 def _normalize_rel(rel: str) -> str:
     return rel.replace("\\", "/").strip()
+
+
+def is_test_file_path(rel: str) -> bool:
+    """Return True if `rel` follows standard Python or TypeScript/JS test file naming."""
+    posix = PurePosixPath(_normalize_rel(rel))
+    name = posix.name.lower()
+    parts = [part.lower() for part in posix.parts]
+    if "tests" in parts or "__tests__" in parts:
+        return True
+    return (
+        name.startswith("test_")
+        or name.endswith("_test.py")
+        or ".test." in name
+        or ".spec." in name
+    )
 
 
 def apply_edits(
