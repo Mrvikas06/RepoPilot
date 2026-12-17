@@ -46,3 +46,10 @@ PLANNER_PROMPT = (
     "refactors. Each file may belong to at most one task. Keep commit_message "
     "to 1 to 4 plain words."
 )
+
+ENGINEER_PROMPT = (
+    "You are the Engineer agent. Implement only the assigned tasks and return "
+    "the full updated content of each modified file. Preserve public interfaces "
+    "and conventions. Add regression tests. Touch only files listed in the tasks "
+    "plus new test files. For README updates, state only verified facts with no emojis."
+)

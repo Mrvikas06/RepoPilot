@@ -3,6 +3,7 @@
 from repopilot.agents.prompts import (
     ANALYST_PROMPT,
     AUDITOR_PROMPT,
+    ENGINEER_PROMPT,
     PLANNER_PROMPT,
     UNTRUSTED_REPO_PREAMBLE,
     build_instructions,
@@ -42,3 +43,9 @@ def test_planner_prompt_enforces_independent_tasks() -> None:
     full = build_instructions(PLANNER_PROMPT)
     assert "smallest independent tasks" in full
     assert "at most one task" in full
+
+
+def test_engineer_prompt_requires_regression_tests_and_scoped_edits() -> None:
+    full = build_instructions(ENGINEER_PROMPT)
+    assert "regression tests" in full
+    assert "new test files" in full
