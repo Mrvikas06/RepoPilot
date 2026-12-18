@@ -19,6 +19,8 @@ class SandboxConfig:
 
     image: str
     network_disabled: bool = True
+    memory_limit: str = "1g"
+    cpu_limit: str = "1"
 
 
 def build_docker_command(
@@ -26,10 +28,11 @@ def build_docker_command(
     command: str,
     config: SandboxConfig,
 ) -> list[str]:
-    """Build a Docker run command with network isolation."""
+    """Build a Docker run command with network and resource isolation."""
     cmd = ["docker", "run", "--rm"]
     if config.network_disabled:
         cmd.append("--network=none")
+    cmd.extend([f"--memory={config.memory_limit}", f"--cpus={config.cpu_limit}"])
     cmd.extend(["-v", f"{copy_dir}:/w", "-w", "/w", config.image, "sh", "-c", command])
     return cmd
 
