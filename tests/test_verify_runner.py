@@ -1,5 +1,6 @@
 """Tests for isolated copy verification runner."""
 
+import subprocess
 from pathlib import Path
 
 from repopilot.verify.runner import run_checks_on_copy
@@ -34,3 +35,23 @@ def test_sandbox_dockerfile_sets_non_root_user() -> None:
     dockerfile = Path("Dockerfile.sandbox").read_text(encoding="utf-8")
     assert "USER sandbox" in dockerfile
     assert "WORKDIR /w" in dockerfile
+
+
+def test_docker_sandbox_disables_network_access(tmp_path: Path) -> None:
+    (tmp_path / "m.py").write_text("x = 1\n", encoding="utf-8")
+    seen_cmds: list[list[str]] = []
+
+    def fake_runner(
+        cmd: list[str], cwd: Path, timeout: float
+    ) -> subprocess.CompletedProcess[str]:
+        seen_cmds.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, stdout="ok", stderr="")
+
+    results = run_checks_on_copy(
+        tmp_path,
+        {"tests": "pytest -q"},
+        image="repopilot-sandbox:latest",
+        runner=fake_runner,
+    )
+    assert results["tests"].status == "passed"
+    assert "--network=none" in seen_cmds[0]

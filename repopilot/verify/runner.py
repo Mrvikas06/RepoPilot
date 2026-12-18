@@ -7,9 +7,31 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from pathlib import Path
 
 from repopilot.verify.models import CheckResult, CheckStatus
+
+
+@dataclass(frozen=True)
+class SandboxConfig:
+    """Resource and isolation settings for Docker-based verification."""
+
+    image: str
+    network_disabled: bool = True
+
+
+def build_docker_command(
+    copy_dir: Path,
+    command: str,
+    config: SandboxConfig,
+) -> list[str]:
+    """Build a Docker run command with network isolation."""
+    cmd = ["docker", "run", "--rm"]
+    if config.network_disabled:
+        cmd.append("--network=none")
+    cmd.extend(["-v", f"{copy_dir}:/w", "-w", "/w", config.image, "sh", "-c", command])
+    return cmd
 
 CommandRunner = Callable[
     [list[str], Path, float],
@@ -60,6 +82,7 @@ def run_checks_on_copy(
     ws: str | Path,
     checks: Mapping[str, str | list[str]],
     *,
+    image: str = "",
     timeout_seconds: float = 600.0,
     runner: CommandRunner | None = None,
 ) -> dict[str, CheckResult]:
@@ -70,7 +93,15 @@ def run_checks_on_copy(
     for name, command in checks.items():
         with tempfile.TemporaryDirectory() as tmp:
             copy = copy_workspace_for_checks(ws, Path(tmp) / "w")
-            cmd = list(command) if isinstance(command, list) else _default_local_command(command)
+            if image:
+                cmd_str = " ".join(command) if isinstance(command, list) else command
+                cmd = build_docker_command(copy, cmd_str, SandboxConfig(image=image))
+            else:
+                cmd = (
+                    list(command)
+                    if isinstance(command, list)
+                    else _default_local_command(command)
+                )
             start = time.monotonic()
             try:
                 completed = exec_fn(cmd, copy, timeout_seconds)
