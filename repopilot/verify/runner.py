@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,6 +25,7 @@ class SandboxConfig:
     pids_limit: int = 256
     drop_privileges: bool = True
     user: str | None = None
+    container_name: str | None = None
 
 
 def _default_container_user() -> str:
@@ -41,6 +43,8 @@ def build_docker_command(
 ) -> list[str]:
     """Build a Docker run command with network, resource, and privilege isolation."""
     cmd = ["docker", "run", "--rm"]
+    if config.container_name:
+        cmd.append(f"--name={config.container_name}")
     if config.network_disabled:
         cmd.append("--network=none")
     cmd.extend(
@@ -107,6 +111,19 @@ def _status_from_exit_code(code: int) -> CheckStatus:
     return "failed"
 
 
+def cleanup_container(
+    container_name: str,
+    *,
+    killer: Callable[[list[str]], object] | None = None,
+) -> None:
+    """Force-remove a lingering Docker container by name."""
+    cmd = ["docker", "rm", "-f", container_name]
+    if killer is not None:
+        killer(cmd)
+        return
+    subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+
+
 def run_checks_on_copy(
     ws: str | Path,
     checks: Mapping[str, str | list[str]],
@@ -114,6 +131,7 @@ def run_checks_on_copy(
     image: str = "",
     timeout_seconds: float = 600.0,
     runner: CommandRunner | None = None,
+    container_killer: Callable[[list[str]], object] | None = None,
 ) -> dict[str, CheckResult]:
     """Execute each check command on a fresh temporary copy of `ws`."""
     exec_fn = runner or _default_runner
@@ -122,9 +140,15 @@ def run_checks_on_copy(
     for name, command in checks.items():
         with tempfile.TemporaryDirectory() as tmp:
             copy = copy_workspace_for_checks(ws, Path(tmp) / "w")
+            container_name: str | None = None
             if image:
+                container_name = f"repopilot-chk-{uuid.uuid4().hex[:12]}"
                 cmd_str = " ".join(command) if isinstance(command, list) else command
-                cmd = build_docker_command(copy, cmd_str, SandboxConfig(image=image))
+                cmd = build_docker_command(
+                    copy,
+                    cmd_str,
+                    SandboxConfig(image=image, container_name=container_name),
+                )
             else:
                 cmd = (
                     list(command)
@@ -144,6 +168,8 @@ def run_checks_on_copy(
                     duration_seconds=round(elapsed, 4),
                 )
             except subprocess.TimeoutExpired:
+                if container_name is not None:
+                    cleanup_container(container_name, killer=container_killer)
                 elapsed = time.monotonic() - start
                 results[name] = CheckResult(
                     name=name,

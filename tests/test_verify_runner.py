@@ -80,3 +80,26 @@ def test_run_checks_on_copy_handles_timeout_safely(tmp_path: Path) -> None:
     assert results["slow"].status == "timed_out"
     assert results["slow"].timed_out is True
     assert "timed out after 5.0s" in results["slow"].stderr
+
+
+def test_timed_out_docker_container_is_force_removed(tmp_path: Path) -> None:
+    (tmp_path / "m.py").write_text("x = 1\n", encoding="utf-8")
+    killed: list[list[str]] = []
+
+    def timeout_runner(
+        cmd: list[str], cwd: Path, timeout: float
+    ) -> subprocess.CompletedProcess[str]:
+        raise subprocess.TimeoutExpired(cmd=cmd, timeout=timeout)
+
+    results = run_checks_on_copy(
+        tmp_path,
+        {"slow": "pytest -q"},
+        image="repopilot-sandbox:latest",
+        timeout_seconds=2.0,
+        runner=timeout_runner,
+        container_killer=killed.append,
+    )
+    assert results["slow"].status == "timed_out"
+    assert len(killed) == 1
+    assert killed[0][:3] == ["docker", "rm", "-f"]
+    assert killed[0][3].startswith("repopilot-chk-")
