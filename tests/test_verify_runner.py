@@ -28,3 +28,9 @@ def test_run_checks_on_copy_isolates_workspace_and_excludes_git_and_env(tmp_path
     results = run_checks_on_copy(tmp_path, {"unit": check_cmd})
     assert results["unit"].status == "passed"
     assert not (tmp_path / "side_effect.txt").exists()
+
+
+def test_sandbox_dockerfile_sets_non_root_user() -> None:
+    dockerfile = Path("Dockerfile.sandbox").read_text(encoding="utf-8")
+    assert "USER sandbox" in dockerfile
+    assert "WORKDIR /w" in dockerfile
