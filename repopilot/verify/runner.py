@@ -143,6 +143,15 @@ def run_checks_on_copy(
                     stderr=completed.stderr or "",
                     duration_seconds=round(elapsed, 4),
                 )
+            except subprocess.TimeoutExpired:
+                elapsed = time.monotonic() - start
+                results[name] = CheckResult(
+                    name=name,
+                    status="timed_out",
+                    timed_out=True,
+                    stderr=f"Check '{name}' timed out after {timeout_seconds}s",
+                    duration_seconds=round(elapsed, 4),
+                )
             except FileNotFoundError as exc:
                 elapsed = time.monotonic() - start
                 results[name] = CheckResult(

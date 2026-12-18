@@ -61,3 +61,22 @@ def test_docker_sandbox_disables_network_access(tmp_path: Path) -> None:
     assert "--cap-drop=ALL" in seen_cmds[0]
     assert "--security-opt=no-new-privileges" in seen_cmds[0]
     assert any(arg.startswith("--user=") for arg in seen_cmds[0])
+
+
+def test_run_checks_on_copy_handles_timeout_safely(tmp_path: Path) -> None:
+    (tmp_path / "m.py").write_text("x = 1\n", encoding="utf-8")
+
+    def timeout_runner(
+        cmd: list[str], cwd: Path, timeout: float
+    ) -> subprocess.CompletedProcess[str]:
+        raise subprocess.TimeoutExpired(cmd=cmd, timeout=timeout)
+
+    results = run_checks_on_copy(
+        tmp_path,
+        {"slow": "pytest -q"},
+        timeout_seconds=5.0,
+        runner=timeout_runner,
+    )
+    assert results["slow"].status == "timed_out"
+    assert results["slow"].timed_out is True
+    assert "timed out after 5.0s" in results["slow"].stderr
