@@ -100,3 +100,53 @@ def test_bounded_repair_loop_recovers_on_second_attempt(tmp_path: Path) -> None:
     )
     assert out["status"] == "AWAITING_APPROVAL"
     assert out["attempts"] == 2
+
+
+def test_failed_secret_gate_blocks_approval(tmp_path: Path) -> None:
+    _init_repo(tmp_path, {"m.py": "TOKEN = 'placeholder'\n"})
+
+    def pass_runner(
+        cmd: list[str], cwd: Path, timeout: float
+    ) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(cmd, 0, stdout="ok", stderr="")
+
+    leaked = "TOKEN = 'sk-1234567890abcdefghijklmnop'\n"
+    fake = FakeModelClient(
+        {
+            "analyst": Analysis(summary="app", languages=["Python"], important_files=["m.py"]),
+            "auditor": Audit(
+                findings=[
+                    Finding(id="1", kind="bug", path="m.py", evidence="placeholder", confirmed=True)
+                ]
+            ),
+            "planner": Plan(
+                tasks=[
+                    Task(
+                        id="T1",
+                        instruction="Update token",
+                        files=["m.py"],
+                        acceptance="ok",
+                        commit_message="Update token config",
+                    )
+                ]
+            ),
+            "engineer": Patch(
+                edits=[Edit(path="m.py", content=leaked, delete=False)],
+                notes="updated",
+            ),
+            "reviewer": Review(verdict="APPROVED", issues=[]),
+        }
+    )
+
+    app = build_verification_graph(
+        client=fake,
+        settings=Settings(_env_file=None),
+        command_runner=pass_runner,
+        max_attempts=1,
+    )
+    out = app.invoke(
+        {"run_id": "gate-1", "repo": "demo", "ws": str(tmp_path), "checks": {"tests": "pytest"}},
+        {"configurable": {"thread_id": "gate-1"}},
+    )
+    assert out["status"] == "FAILED"
+    assert out["results"]["secret_scan"]["status"] == "failed"
