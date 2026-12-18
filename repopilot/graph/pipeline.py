@@ -1,4 +1,4 @@
-"""LangGraph pipeline builders for analysis, planning, and engineering."""
+"""LangGraph pipeline builders for analysis, planning, engineering, and verification."""
 
 from pathlib import Path
 from typing import Any
@@ -24,14 +24,13 @@ from repopilot.verify.models import CheckResult, all_checks_passed
 from repopilot.verify.runner import CommandRunner, record_baseline_results, run_checks_on_copy
 
 
-def build_analysis_graph(
+def _make_analyze_node(
     *,
     client: ModelClient,
     settings: Settings,
-    checkpointer: BaseCheckpointSaver[Any] | None = None,
+    record_baseline: bool = False,
+    command_runner: CommandRunner | None = None,
 ) -> Any:
-    """Build and compile the `analyze -> plan` LangGraph workflow."""
-
     def analyze(state: RunState) -> RunState:
         ws = state["ws"]
         ensure_clean_tree(ws)
@@ -41,7 +40,8 @@ def build_analysis_graph(
         analysis = run_analyst(payload, client=client, settings=settings)
         audit = run_auditor(payload, analysis, client=client, settings=settings)
         confirmed = clean_findings(audit.findings)
-        return {
+
+        out: RunState = {
             "base": base,
             "files": repo.files,
             "not_shown": repo.not_shown,
@@ -50,52 +50,29 @@ def build_analysis_graph(
             "attempts": 0,
             "status": "ANALYZED",
         }
+        if record_baseline:
+            checks = state.get("checks", {})
+            baseline = (
+                record_baseline_results(
+                    ws,
+                    checks,
+                    image=state.get("image", ""),
+                    runner=command_runner,
+                )
+                if checks
+                else {}
+            )
+            out["baseline"] = {k: v.model_dump() for k, v in baseline.items()}
+        return out
 
-    def plan(state: RunState) -> RunState:
-        analysis = Analysis.model_validate(state["analysis"])
-        findings = [Finding.model_validate(item) for item in state.get("findings", [])]
-        result = run_planner(analysis, findings, client=client, settings=settings)
-        return {
-            "tasks": [t.model_dump() for t in result.tasks],
-            "status": plan_status(result),
-        }
-
-    graph = StateGraph(RunState)
-    graph.add_node("analyze", analyze)
-    graph.add_node("plan", plan)
-    graph.add_edge(START, "analyze")
-    graph.add_edge("analyze", "plan")
-    graph.add_edge("plan", END)
-    return graph.compile(checkpointer=checkpointer or InMemorySaver())
+    return analyze
 
 
-def build_engineering_graph(
+def _make_plan_node(
     *,
     client: ModelClient,
     settings: Settings,
-    checkpointer: BaseCheckpointSaver[Any] | None = None,
 ) -> Any:
-    """Build and compile `analyze -> plan -> implement` producing a reviewable diff."""
-
-    def analyze(state: RunState) -> RunState:
-        ws = state["ws"]
-        ensure_clean_tree(ws)
-        base = get_base_commit(ws)
-        repo = read_repository_files(ws)
-        payload = {"files": repo.files, "not_shown": repo.not_shown}
-        analysis = run_analyst(payload, client=client, settings=settings)
-        audit = run_auditor(payload, analysis, client=client, settings=settings)
-        confirmed = clean_findings(audit.findings)
-        return {
-            "base": base,
-            "files": repo.files,
-            "not_shown": repo.not_shown,
-            "analysis": analysis.model_dump(),
-            "findings": [f.model_dump() for f in confirmed],
-            "attempts": 0,
-            "status": "ANALYZED",
-        }
-
     def plan(state: RunState) -> RunState:
         analysis = Analysis.model_validate(state["analysis"])
         findings = [Finding.model_validate(item) for item in state.get("findings", [])]
@@ -105,6 +82,14 @@ def build_engineering_graph(
             "status": plan_status(result),
         }
 
+    return plan
+
+
+def _make_implement_node(
+    *,
+    client: ModelClient,
+    settings: Settings,
+) -> Any:
     def implement(state: RunState) -> RunState:
         ws = state["ws"]
         tasks = [Task.model_validate(t) for t in state.get("tasks", [])]
@@ -134,100 +119,16 @@ def build_engineering_graph(
             "status": "IMPLEMENTED",
         }
 
-    graph = StateGraph(RunState)
-    graph.add_node("analyze", analyze)
-    graph.add_node("plan", plan)
-    graph.add_node("implement", implement)
-    graph.add_edge(START, "analyze")
-    graph.add_edge("analyze", "plan")
-    graph.add_conditional_edges(
-        "plan",
-        lambda s: "implement" if s.get("tasks") else END,
-        ["implement", END],
-    )
-    graph.add_edge("implement", END)
-    return graph.compile(checkpointer=checkpointer or InMemorySaver())
+    return implement
 
 
-def build_verification_graph(
+def _make_check_node(
     *,
     client: ModelClient,
     settings: Settings,
-    checkpointer: BaseCheckpointSaver[Any] | None = None,
     command_runner: CommandRunner | None = None,
     max_attempts: int = 3,
 ) -> Any:
-    """Build `analyze -> plan -> implement <-> check` with a bounded repair loop."""
-
-    def analyze(state: RunState) -> RunState:
-        ws = state["ws"]
-        ensure_clean_tree(ws)
-        base = get_base_commit(ws)
-        repo = read_repository_files(ws)
-        payload = {"files": repo.files, "not_shown": repo.not_shown}
-        analysis = run_analyst(payload, client=client, settings=settings)
-        audit = run_auditor(payload, analysis, client=client, settings=settings)
-        confirmed = clean_findings(audit.findings)
-        checks = state.get("checks", {})
-        baseline = (
-            record_baseline_results(
-                ws,
-                checks,
-                image=state.get("image", ""),
-                runner=command_runner,
-            )
-            if checks
-            else {}
-        )
-        return {
-            "base": base,
-            "files": repo.files,
-            "not_shown": repo.not_shown,
-            "baseline": {k: v.model_dump() for k, v in baseline.items()},
-            "analysis": analysis.model_dump(),
-            "findings": [f.model_dump() for f in confirmed],
-            "attempts": 0,
-            "status": "ANALYZED",
-        }
-
-    def plan(state: RunState) -> RunState:
-        analysis = Analysis.model_validate(state["analysis"])
-        findings = [Finding.model_validate(item) for item in state.get("findings", [])]
-        result = run_planner(analysis, findings, client=client, settings=settings)
-        return {
-            "tasks": [t.model_dump() for t in result.tasks],
-            "status": plan_status(result),
-        }
-
-    def implement(state: RunState) -> RunState:
-        ws = state["ws"]
-        tasks = [Task.model_validate(t) for t in state.get("tasks", [])]
-        allowed = sorted({f for t in tasks for f in t.files})
-        existing = [f for f in allowed if (Path(ws) / f).exists()]
-        repo = read_repository_files(ws, only=existing)
-        patch = run_engineer(
-            repo.files,
-            tasks,
-            client=client,
-            settings=settings,
-            feedback=state.get("feedback", ""),
-            results=state.get("results"),
-            review=state.get("review"),
-        )
-        apply_edits(
-            ws,
-            patch.edits,
-            shown_files=repo.files.keys(),
-            allowed_files=allowed,
-        )
-        diff = generate_unified_diff(ws, state["base"])
-        return {
-            "edits": [e.model_dump() for e in patch.edits],
-            "diff": diff,
-            "attempts": state.get("attempts", 0) + 1,
-            "status": "IMPLEMENTED",
-        }
-
     def check(state: RunState) -> RunState:
         ws = state["ws"]
         tasks = [Task.model_validate(t) for t in state.get("tasks", [])]
@@ -251,7 +152,7 @@ def build_verification_graph(
             tasks,
             diff,
             all_results,
-            baseline_raw,  # type: ignore[arg-type]
+            baseline_raw,
             client=client,
             settings=settings,
             feedback=state.get("feedback", ""),
@@ -277,11 +178,77 @@ def build_verification_graph(
             "status": next_status,
         }
 
+    return check
+
+
+def build_analysis_graph(
+    *,
+    client: ModelClient,
+    settings: Settings,
+    checkpointer: BaseCheckpointSaver[Any] | None = None,
+) -> Any:
+    """Build and compile the `analyze -> plan` LangGraph workflow."""
     graph = StateGraph(RunState)
-    graph.add_node("analyze", analyze)
-    graph.add_node("plan", plan)
-    graph.add_node("implement", implement)
-    graph.add_node("check", check)
+    graph.add_node("analyze", _make_analyze_node(client=client, settings=settings))
+    graph.add_node("plan", _make_plan_node(client=client, settings=settings))
+    graph.add_edge(START, "analyze")
+    graph.add_edge("analyze", "plan")
+    graph.add_edge("plan", END)
+    return graph.compile(checkpointer=checkpointer or InMemorySaver())
+
+
+def build_engineering_graph(
+    *,
+    client: ModelClient,
+    settings: Settings,
+    checkpointer: BaseCheckpointSaver[Any] | None = None,
+) -> Any:
+    """Build and compile `analyze -> plan -> implement` producing a reviewable diff."""
+    graph = StateGraph(RunState)
+    graph.add_node("analyze", _make_analyze_node(client=client, settings=settings))
+    graph.add_node("plan", _make_plan_node(client=client, settings=settings))
+    graph.add_node("implement", _make_implement_node(client=client, settings=settings))
+    graph.add_edge(START, "analyze")
+    graph.add_edge("analyze", "plan")
+    graph.add_conditional_edges(
+        "plan",
+        lambda s: "implement" if s.get("tasks") else END,
+        ["implement", END],
+    )
+    graph.add_edge("implement", END)
+    return graph.compile(checkpointer=checkpointer or InMemorySaver())
+
+
+def build_verification_graph(
+    *,
+    client: ModelClient,
+    settings: Settings,
+    checkpointer: BaseCheckpointSaver[Any] | None = None,
+    command_runner: CommandRunner | None = None,
+    max_attempts: int = 3,
+) -> Any:
+    """Build `analyze -> plan -> implement <-> check` with a bounded repair loop."""
+    graph = StateGraph(RunState)
+    graph.add_node(
+        "analyze",
+        _make_analyze_node(
+            client=client,
+            settings=settings,
+            record_baseline=True,
+            command_runner=command_runner,
+        ),
+    )
+    graph.add_node("plan", _make_plan_node(client=client, settings=settings))
+    graph.add_node("implement", _make_implement_node(client=client, settings=settings))
+    graph.add_node(
+        "check",
+        _make_check_node(
+            client=client,
+            settings=settings,
+            command_runner=command_runner,
+            max_attempts=max_attempts,
+        ),
+    )
     graph.add_edge(START, "analyze")
     graph.add_edge("analyze", "plan")
     graph.add_conditional_edges(
