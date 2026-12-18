@@ -1,0 +1,102 @@
+"""Tests for bounded repair loop and verification/review gating."""
+
+import subprocess
+from pathlib import Path
+
+from repopilot.agents.client import FakeModelClient
+from repopilot.agents.schemas import (
+    Analysis,
+    Audit,
+    Edit,
+    Finding,
+    Issue,
+    Patch,
+    Plan,
+    Review,
+    Task,
+)
+from repopilot.config import Settings
+from repopilot.graph.pipeline import build_verification_graph
+
+
+def _init_repo(root: Path, files: dict[str, str]) -> None:
+    for args in (
+        ["init", "-q"],
+        ["config", "user.email", "test@repopilot.local"],
+        ["config", "user.name", "Test User"],
+    ):
+        subprocess.run(["git", "-C", str(root), *args], check=True)
+    for rel, text in files.items():
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(root), "commit", "-qm", "init"], check=True)
+
+
+def test_bounded_repair_loop_recovers_on_second_attempt(tmp_path: Path) -> None:
+    _init_repo(tmp_path, {"m.py": "def add(a, b): return a - b\n"})
+
+    engineer_calls = 0
+
+    def engineer_fn(_payload: str) -> Patch:
+        nonlocal engineer_calls
+        engineer_calls += 1
+        code = (
+            "def add(a, b): return a * b\n"
+            if engineer_calls == 1
+            else "def add(a, b): return a + b\n"
+        )
+        return Patch(edits=[Edit(path="m.py", content=code, delete=False)], notes="fix")
+
+    def reviewer_fn(_payload: str) -> Review:
+        if engineer_calls == 1:
+            return Review(
+                verdict="REJECTED",
+                issues=[Issue(severity="high", path="m.py", problem="wrong op", fix="use +")],
+            )
+        return Review(verdict="APPROVED", issues=[])
+
+    def runner(cmd: list[str], cwd: Path, timeout: float) -> subprocess.CompletedProcess[str]:
+        src = (cwd / "m.py").read_text(encoding="utf-8")
+        ok = "a + b" in src
+        return subprocess.CompletedProcess(
+            cmd, 0 if ok else 1, stdout="ok" if ok else "fail", stderr=""
+        )
+
+    fake = FakeModelClient(
+        {
+            "analyst": Analysis(summary="math", languages=["Python"], important_files=["m.py"]),
+            "auditor": Audit(
+                findings=[
+                    Finding(id="1", kind="bug", path="m.py", evidence="a - b", confirmed=True)
+                ]
+            ),
+            "planner": Plan(
+                tasks=[
+                    Task(
+                        id="T1",
+                        instruction="Fix add",
+                        files=["m.py"],
+                        acceptance="add(1, 2) == 3",
+                        commit_message="Fix addition bug",
+                    )
+                ]
+            ),
+            "engineer": engineer_fn,
+            "reviewer": reviewer_fn,
+        }
+    )
+
+    app = build_verification_graph(
+        client=fake,
+        settings=Settings(_env_file=None),
+        command_runner=runner,
+        max_attempts=3,
+    )
+    out = app.invoke(
+        {"run_id": "rep-1", "repo": "demo", "ws": str(tmp_path), "checks": {"tests": "pytest"}},
+        {"configurable": {"thread_id": "rep-1"}},
+    )
+    assert out["status"] == "AWAITING_APPROVAL"
+    assert out["attempts"] == 2

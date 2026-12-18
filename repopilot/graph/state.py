@@ -15,13 +15,13 @@ class RunState(TypedDict, total=False):
     push: bool
     files: dict[str, str]
     not_shown: list[str]
-    baseline: dict[str, str]
+    baseline: dict[str, Any]
     analysis: dict[str, Any]
     findings: list[dict[str, Any]]
     tasks: list[dict[str, Any]]
     edits: list[dict[str, Any]]
     diff: str
-    results: dict[str, str]
+    results: dict[str, Any]
     review: dict[str, Any]
     attempts: int
     feedback: str
