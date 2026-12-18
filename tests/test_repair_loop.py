@@ -190,3 +190,50 @@ def test_missing_checks_blocks_approval(tmp_path: Path) -> None:
         {"configurable": {"thread_id": "missing-1"}},
     )
     assert out["status"] == "FAILED"
+
+
+def test_repair_attempt_limit_stops_after_max_attempts(tmp_path: Path) -> None:
+    _init_repo(tmp_path, {"m.py": "def add(a, b): return a - b\n"})
+
+    def always_fail(cmd: list[str], cwd: Path, timeout: float) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="still failing")
+
+    fake = FakeModelClient(
+        {
+            "analyst": Analysis(summary="math", languages=["Python"], important_files=["m.py"]),
+            "auditor": Audit(
+                findings=[
+                    Finding(id="1", kind="bug", path="m.py", evidence="a - b", confirmed=True)
+                ]
+            ),
+            "planner": Plan(
+                tasks=[
+                    Task(
+                        id="T1",
+                        instruction="Fix add",
+                        files=["m.py"],
+                        acceptance="add(1,2)==3",
+                        commit_message="Fix addition bug",
+                    )
+                ]
+            ),
+            "engineer": Patch(
+                edits=[Edit(path="m.py", content="def add(a, b): return a * b\n", delete=False)],
+                notes="broken attempt",
+            ),
+            "reviewer": Review(verdict="APPROVED", issues=[]),
+        }
+    )
+
+    app = build_verification_graph(
+        client=fake,
+        settings=Settings(_env_file=None),
+        command_runner=always_fail,
+        max_attempts=3,
+    )
+    out = app.invoke(
+        {"run_id": "limit-1", "repo": "demo", "ws": str(tmp_path), "checks": {"tests": "pytest"}},
+        {"configurable": {"thread_id": "limit-1"}},
+    )
+    assert out["status"] == "FAILED"
+    assert out["attempts"] == 3
