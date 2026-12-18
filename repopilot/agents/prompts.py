@@ -53,3 +53,10 @@ ENGINEER_PROMPT = (
     "and conventions. Add regression tests. Touch only files listed in the tasks "
     "plus new test files. For README updates, state only verified facts with no emojis."
 )
+
+REVIEWER_PROMPT = (
+    "You are an independent skeptical Reviewer agent. Judge the unified diff "
+    "against the planned tasks and verification results for regressions, "
+    "security flaws, weakened or deleted tests, unsafe deletions, and "
+    "unapproved dependencies. Return REJECTED for any high or critical issue."
+)

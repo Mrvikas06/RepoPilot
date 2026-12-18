@@ -5,6 +5,7 @@ from repopilot.agents.prompts import (
     AUDITOR_PROMPT,
     ENGINEER_PROMPT,
     PLANNER_PROMPT,
+    REVIEWER_PROMPT,
     UNTRUSTED_REPO_PREAMBLE,
     build_instructions,
     wrap_untrusted_payload,
@@ -49,3 +50,9 @@ def test_engineer_prompt_requires_regression_tests_and_scoped_edits() -> None:
     full = build_instructions(ENGINEER_PROMPT)
     assert "regression tests" in full
     assert "new test files" in full
+
+
+def test_reviewer_prompt_rejects_high_or_critical_issues() -> None:
+    full = build_instructions(REVIEWER_PROMPT)
+    assert "REJECTED" in full
+    assert "weakened or deleted tests" in full
