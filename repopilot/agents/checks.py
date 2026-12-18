@@ -1,9 +1,21 @@
 """Deterministic static checks that supplement LLM Auditor findings."""
 
 import ast
-from collections.abc import Mapping
+import re
+from collections.abc import Iterator, Mapping
 
 from repopilot.agents.schemas import Finding
+
+
+def _iter_python_asts(files: Mapping[str, str]) -> Iterator[tuple[str, ast.Module]]:
+    """Yield `(path, ast_tree)` for valid Python files, skipping syntax errors."""
+    for path, content in sorted(files.items()):
+        if not path.endswith(".py"):
+            continue
+        try:
+            yield path, ast.parse(content, filename=path)
+        except SyntaxError:
+            continue
 
 
 def find_unused_private_functions(files: Mapping[str, str]) -> list[Finding]:
@@ -12,29 +24,25 @@ def find_unused_private_functions(files: Mapping[str, str]) -> list[Finding]:
     findings: list[Finding] = []
     counter = 1
 
-    for path, content in sorted(files.items()):
-        if not path.endswith(".py"):
-            continue
-        try:
-            tree = ast.parse(content, filename=path)
-        except SyntaxError:
-            continue
+    for path, tree in _iter_python_asts(files):
         for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                name = node.name
-                if not name.startswith("_") or (name.startswith("__") and name.endswith("__")):
-                    continue
-                if all_text.count(name) == 1:
-                    findings.append(
-                        Finding(
-                            id=f"DEAD-{counter}",
-                            kind="cleanup",
-                            path=path,
-                            evidence=f"def {name} at line {node.lineno} has no references",
-                            confirmed=True,
-                        )
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            name = node.name
+            if not name.startswith("_") or (name.startswith("__") and name.endswith("__")):
+                continue
+            occurrences = len(re.findall(rf"\b{re.escape(name)}\b", all_text))
+            if occurrences == 1:
+                findings.append(
+                    Finding(
+                        id=f"DEAD-{counter}",
+                        kind="cleanup",
+                        path=path,
+                        evidence=f"def {name} at line {node.lineno} has no references",
+                        confirmed=True,
                     )
-                    counter += 1
+                )
+                counter += 1
     return findings
 
 
@@ -57,13 +65,7 @@ def find_security_issues(files: Mapping[str, str]) -> list[Finding]:
     findings: list[Finding] = []
     counter = 1
 
-    for path, content in sorted(files.items()):
-        if not path.endswith(".py"):
-            continue
-        try:
-            tree = ast.parse(content, filename=path)
-        except SyntaxError:
-            continue
+    for path, tree in _iter_python_asts(files):
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call):
                 continue

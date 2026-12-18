@@ -33,3 +33,17 @@ def test_find_security_issues_flags_eval_and_shell_true() -> None:
     evidences = " ".join(f.evidence for f in findings)
     assert "shell=True" in evidences
     assert "eval()" in evidences
+
+
+def test_dead_code_uses_word_boundaries_and_skips_syntax_errors() -> None:
+    files = {
+        "a.py": (
+            "def _helper():\n    return 1\n\n"
+            "def _helper_v2():\n    return 2\n\n"
+            "def run():\n    return _helper_v2()\n"
+        ),
+        "broken.py": "def broken(:\n",
+    }
+    findings = find_unused_private_functions(files)
+    assert [f.evidence for f in findings] == ["def _helper at line 1 has no references"]
+    assert find_security_issues(files) == []
