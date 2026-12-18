@@ -3,7 +3,11 @@
 import subprocess
 from pathlib import Path
 
-from repopilot.verify.runner import run_checks_on_copy
+from repopilot.verify.runner import (
+    find_new_regressions,
+    record_baseline_results,
+    run_checks_on_copy,
+)
 
 
 def test_run_checks_on_copy_isolates_workspace_and_excludes_git_and_env(tmp_path: Path) -> None:
@@ -119,3 +123,22 @@ def test_run_checks_captures_and_truncates_output_logs(tmp_path: Path) -> None:
     assert res.stdout.startswith("...[truncated]\n")
     assert len(res.stdout) < 8_100
     assert res.stderr == "AssertionError"
+
+
+def test_record_baseline_results_and_detect_regressions(tmp_path: Path) -> None:
+    (tmp_path / "m.py").write_text("x = 1\n", encoding="utf-8")
+
+    def pass_runner(
+        cmd: list[str], cwd: Path, timeout: float
+    ) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(cmd, 0, stdout="ok", stderr="")
+
+    def fail_runner(
+        cmd: list[str], cwd: Path, timeout: float
+    ) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="fail")
+
+    baseline = record_baseline_results(tmp_path, {"tests": "pytest -q"}, runner=pass_runner)
+    after = run_checks_on_copy(tmp_path, {"tests": "pytest -q"}, runner=fail_runner)
+    assert baseline["tests"].status == "passed"
+    assert find_new_regressions(baseline, after) == ["tests"]

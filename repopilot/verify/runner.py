@@ -204,3 +204,34 @@ def run_checks_on_copy(
                     duration_seconds=round(elapsed, 4),
                 )
     return results
+
+
+def record_baseline_results(
+    ws: str | Path,
+    checks: Mapping[str, str | list[str]],
+    *,
+    image: str = "",
+    timeout_seconds: float = 600.0,
+    runner: CommandRunner | None = None,
+) -> dict[str, CheckResult]:
+    """Run checks on the clean baseline repository before any edits are applied."""
+    return run_checks_on_copy(
+        ws,
+        checks,
+        image=image,
+        timeout_seconds=timeout_seconds,
+        runner=runner,
+    )
+
+
+def find_new_regressions(
+    baseline: Mapping[str, CheckResult],
+    current: Mapping[str, CheckResult],
+) -> list[str]:
+    """Return check names that passed in `baseline` but no longer pass in `current`."""
+    return [
+        name
+        for name, base_res in baseline.items()
+        if base_res.status == "passed"
+        and (name not in current or current[name].status != "passed")
+    ]
