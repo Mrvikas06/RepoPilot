@@ -103,3 +103,19 @@ def test_timed_out_docker_container_is_force_removed(tmp_path: Path) -> None:
     assert len(killed) == 1
     assert killed[0][:3] == ["docker", "rm", "-f"]
     assert killed[0][3].startswith("repopilot-chk-")
+
+
+def test_run_checks_captures_and_truncates_output_logs(tmp_path: Path) -> None:
+    (tmp_path / "m.py").write_text("x = 1\n", encoding="utf-8")
+
+    def noisy_runner(
+        cmd: list[str], cwd: Path, timeout: float
+    ) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(cmd, 1, stdout="A" * 10_000, stderr="AssertionError")
+
+    results = run_checks_on_copy(tmp_path, {"tests": "pytest -q"}, runner=noisy_runner)
+    res = results["tests"]
+    assert res.status == "failed"
+    assert res.stdout.startswith("...[truncated]\n")
+    assert len(res.stdout) < 8_100
+    assert res.stderr == "AssertionError"

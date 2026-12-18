@@ -111,6 +111,19 @@ def _status_from_exit_code(code: int) -> CheckStatus:
     return "failed"
 
 
+DEFAULT_MAX_LOG_CHARS = 8_000
+
+
+def truncate_log(output: str | bytes | None, max_chars: int = DEFAULT_MAX_LOG_CHARS) -> str:
+    """Decode and tail-truncate check output to `max_chars`."""
+    if output is None:
+        return ""
+    text = output.decode("utf-8", errors="replace") if isinstance(output, bytes) else output
+    if len(text) <= max_chars:
+        return text
+    return f"...[truncated]\n{text[-max_chars:]}"
+
+
 def cleanup_container(
     container_name: str,
     *,
@@ -163,19 +176,23 @@ def run_checks_on_copy(
                     name=name,
                     status=_status_from_exit_code(completed.returncode),
                     exit_code=completed.returncode,
-                    stdout=completed.stdout or "",
-                    stderr=completed.stderr or "",
+                    stdout=truncate_log(completed.stdout),
+                    stderr=truncate_log(completed.stderr),
                     duration_seconds=round(elapsed, 4),
                 )
-            except subprocess.TimeoutExpired:
+            except subprocess.TimeoutExpired as exc:
                 if container_name is not None:
                     cleanup_container(container_name, killer=container_killer)
                 elapsed = time.monotonic() - start
+                timeout_msg = f"Check '{name}' timed out after {timeout_seconds}s"
+                partial_err = truncate_log(exc.stderr)
+                combined_err = f"{partial_err}\n{timeout_msg}".strip()
                 results[name] = CheckResult(
                     name=name,
                     status="timed_out",
                     timed_out=True,
-                    stderr=f"Check '{name}' timed out after {timeout_seconds}s",
+                    stdout=truncate_log(exc.stdout),
+                    stderr=combined_err,
                     duration_seconds=round(elapsed, 4),
                 )
             except FileNotFoundError as exc:
