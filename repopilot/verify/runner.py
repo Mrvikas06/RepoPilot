@@ -1,0 +1,94 @@
+"""Isolated verification runner executing checks on a temporary copy."""
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from collections.abc import Callable, Mapping
+from pathlib import Path
+
+from repopilot.verify.models import CheckResult, CheckStatus
+
+CommandRunner = Callable[
+    [list[str], Path, float],
+    subprocess.CompletedProcess[str],
+]
+
+
+def copy_workspace_for_checks(ws: str | Path, dest: Path) -> Path:
+    """Copy `ws` into `dest`, excluding `.git` and `.env*` secret files."""
+    shutil.copytree(
+        ws,
+        dest,
+        symlinks=True,
+        ignore=shutil.ignore_patterns(".git", ".env*"),
+    )
+    return dest
+
+
+def _default_local_command(command: str) -> list[str]:
+    if os.name == "nt":
+        if command.startswith("python "):
+            return [sys.executable, *command.split()[1:]]
+        return ["cmd", "/c", command]
+    return ["sh", "-c", command]
+
+
+def _default_runner(
+    cmd: list[str], cwd: Path, timeout_seconds: float
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        cmd,
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        timeout=timeout_seconds,
+    )
+
+
+def _status_from_exit_code(code: int) -> CheckStatus:
+    if code == 0:
+        return "passed"
+    if code in (125, 126, 127):
+        return "inconclusive"
+    return "failed"
+
+
+def run_checks_on_copy(
+    ws: str | Path,
+    checks: Mapping[str, str | list[str]],
+    *,
+    timeout_seconds: float = 600.0,
+    runner: CommandRunner | None = None,
+) -> dict[str, CheckResult]:
+    """Execute each check command on a fresh temporary copy of `ws`."""
+    exec_fn = runner or _default_runner
+    results: dict[str, CheckResult] = {}
+
+    for name, command in checks.items():
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = copy_workspace_for_checks(ws, Path(tmp) / "w")
+            cmd = list(command) if isinstance(command, list) else _default_local_command(command)
+            start = time.monotonic()
+            try:
+                completed = exec_fn(cmd, copy, timeout_seconds)
+                elapsed = time.monotonic() - start
+                results[name] = CheckResult(
+                    name=name,
+                    status=_status_from_exit_code(completed.returncode),
+                    exit_code=completed.returncode,
+                    stdout=completed.stdout or "",
+                    stderr=completed.stderr or "",
+                    duration_seconds=round(elapsed, 4),
+                )
+            except FileNotFoundError as exc:
+                elapsed = time.monotonic() - start
+                results[name] = CheckResult(
+                    name=name,
+                    status="inconclusive",
+                    stderr=str(exc),
+                    duration_seconds=round(elapsed, 4),
+                )
+    return results
