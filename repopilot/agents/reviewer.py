@@ -42,3 +42,15 @@ def run_reviewer(
         user_input=wrap_untrusted_payload(payload),
         schema=Review,
     )
+
+
+def has_blocking_issues(review: Review) -> bool:
+    """Return True if any review issue has `high` or `critical` severity."""
+    return any(issue.severity in ("high", "critical") for issue in review.issues)
+
+
+def is_review_approved(review: Review) -> bool:
+    """Return True only when verdict is approved and no high/critical issues exist."""
+    return review.verdict in ("APPROVED", "APPROVED_WITH_WARNINGS") and not has_blocking_issues(
+        review
+    )
