@@ -58,3 +58,6 @@ def test_docker_sandbox_disables_network_access(tmp_path: Path) -> None:
     assert "--memory=1g" in seen_cmds[0]
     assert "--cpus=1" in seen_cmds[0]
     assert "--pids-limit=256" in seen_cmds[0]
+    assert "--cap-drop=ALL" in seen_cmds[0]
+    assert "--security-opt=no-new-privileges" in seen_cmds[0]
+    assert any(arg.startswith("--user=") for arg in seen_cmds[0])

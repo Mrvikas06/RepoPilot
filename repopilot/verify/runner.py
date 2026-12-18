@@ -22,6 +22,16 @@ class SandboxConfig:
     memory_limit: str = "1g"
     cpu_limit: str = "1"
     pids_limit: int = 256
+    drop_privileges: bool = True
+    user: str | None = None
+
+
+def _default_container_user() -> str:
+    getuid = getattr(os, "getuid", None)
+    getgid = getattr(os, "getgid", None)
+    if callable(getuid) and callable(getgid):
+        return f"{getuid()}:{getgid()}"
+    return "1000:1000"
 
 
 def build_docker_command(
@@ -29,7 +39,7 @@ def build_docker_command(
     command: str,
     config: SandboxConfig,
 ) -> list[str]:
-    """Build a Docker run command with network and resource isolation."""
+    """Build a Docker run command with network, resource, and privilege isolation."""
     cmd = ["docker", "run", "--rm"]
     if config.network_disabled:
         cmd.append("--network=none")
@@ -40,6 +50,15 @@ def build_docker_command(
             f"--pids-limit={config.pids_limit}",
         ]
     )
+    if config.drop_privileges:
+        user_spec = config.user or _default_container_user()
+        cmd.extend(
+            [
+                "--cap-drop=ALL",
+                "--security-opt=no-new-privileges",
+                f"--user={user_spec}",
+            ]
+        )
     cmd.extend(["-v", f"{copy_dir}:/w", "-w", "/w", config.image, "sh", "-c", command])
     return cmd
 
