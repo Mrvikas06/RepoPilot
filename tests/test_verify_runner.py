@@ -57,3 +57,4 @@ def test_docker_sandbox_disables_network_access(tmp_path: Path) -> None:
     assert "--network=none" in seen_cmds[0]
     assert "--memory=1g" in seen_cmds[0]
     assert "--cpus=1" in seen_cmds[0]
+    assert "--pids-limit=256" in seen_cmds[0]
