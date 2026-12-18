@@ -16,7 +16,7 @@ from repopilot.agents.reviewer import is_review_approved, run_reviewer
 from repopilot.agents.schemas import Analysis, Finding, Task
 from repopilot.config import Settings
 from repopilot.graph.state import RunState
-from repopilot.repo.editor import apply_edits, generate_unified_diff
+from repopilot.repo.editor import apply_edits, generate_unified_diff, list_changed_files
 from repopilot.repo.git_ops import ensure_clean_tree, get_base_commit
 from repopilot.repo.reader import read_repository_files
 from repopilot.verify.gates import run_secret_scan_gate
@@ -93,7 +93,8 @@ def _make_implement_node(
     def implement(state: RunState) -> RunState:
         ws = state["ws"]
         tasks = [Task.model_validate(t) for t in state.get("tasks", [])]
-        allowed = sorted({f for t in tasks for f in t.files})
+        changed = list_changed_files(ws, state["base"])
+        allowed = sorted({f for t in tasks for f in t.files} | set(changed))
         existing = [f for f in allowed if (Path(ws) / f).exists()]
         repo = read_repository_files(ws, only=existing)
         patch = run_engineer(

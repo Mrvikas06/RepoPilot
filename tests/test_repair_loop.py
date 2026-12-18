@@ -237,3 +237,66 @@ def test_repair_attempt_limit_stops_after_max_attempts(tmp_path: Path) -> None:
     )
     assert out["status"] == "FAILED"
     assert out["attempts"] == 3
+
+
+def test_repair_loop_can_update_newly_created_test_file(tmp_path: Path) -> None:
+    _init_repo(tmp_path, {"m.py": "def add(a, b): return a - b\n"})
+    attempts = 0
+
+    def engineer_fn(_payload: str) -> Patch:
+        nonlocal attempts
+        attempts += 1
+        test_body = (
+            "def test_add(): assert False\n"
+            if attempts == 1
+            else "def test_add(): assert True\n"
+        )
+        return Patch(
+            edits=[
+                Edit(path="m.py", content="def add(a, b): return a + b\n", delete=False),
+                Edit(path="tests/test_m.py", content=test_body, delete=False),
+            ],
+            notes="fix and test",
+        )
+
+    def runner(cmd: list[str], cwd: Path, timeout: float) -> subprocess.CompletedProcess[str]:
+        test_src = (cwd / "tests" / "test_m.py").read_text(encoding="utf-8")
+        ok = "assert True" in test_src
+        return subprocess.CompletedProcess(cmd, 0 if ok else 1, stdout="", stderr="")
+
+    fake = FakeModelClient(
+        {
+            "analyst": Analysis(summary="math", languages=["Python"], important_files=["m.py"]),
+            "auditor": Audit(
+                findings=[
+                    Finding(id="1", kind="bug", path="m.py", evidence="a - b", confirmed=True)
+                ]
+            ),
+            "planner": Plan(
+                tasks=[
+                    Task(
+                        id="T1",
+                        instruction="Fix add",
+                        files=["m.py"],
+                        acceptance="add(1,2)==3",
+                        commit_message="Fix addition bug",
+                    )
+                ]
+            ),
+            "engineer": engineer_fn,
+            "reviewer": Review(verdict="APPROVED", issues=[]),
+        }
+    )
+
+    app = build_verification_graph(
+        client=fake,
+        settings=Settings(_env_file=None),
+        command_runner=runner,
+        max_attempts=3,
+    )
+    out = app.invoke(
+        {"run_id": "retest-1", "repo": "demo", "ws": str(tmp_path), "checks": {"tests": "pytest"}},
+        {"configurable": {"thread_id": "retest-1"}},
+    )
+    assert out["status"] == "AWAITING_APPROVAL"
+    assert out["attempts"] == 2

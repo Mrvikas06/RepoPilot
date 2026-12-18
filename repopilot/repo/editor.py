@@ -64,3 +64,10 @@ def generate_unified_diff(ws: str | Path, base_commit: str) -> str:
     """Stage working-tree changes and return a unified diff against `base_commit`."""
     run_git(ws, "add", "-A")
     return run_git(ws, "diff", "--cached", "--no-renames", base_commit)
+
+
+def list_changed_files(ws: str | Path, base_commit: str) -> list[str]:
+    """Return paths changed relative to `base_commit` after staging."""
+    run_git(ws, "add", "-A")
+    raw = run_git(ws, "diff", "--cached", "--name-only", "--no-renames", base_commit)
+    return [line for line in raw.splitlines() if line.strip()]
