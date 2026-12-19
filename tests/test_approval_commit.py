@@ -8,7 +8,9 @@ import pytest
 from repopilot.approval.commit import (
     commit_approved_groups,
     create_feature_branch,
+    deliver_approved_package,
     recheck_workspace_before_commit,
+    verify_final_tree_hash,
 )
 from repopilot.approval.package import CommitGroup, build_review_package
 from repopilot.errors import ApprovalError
@@ -80,3 +82,22 @@ def test_commit_approved_groups_creates_one_commit_per_group(tmp_path: Path) -> 
     assert len(commits) == 2
     assert commits[0].endswith("Add regression tests")
     assert commits[1].endswith("Fix addition bug")
+
+
+def test_deliver_approved_package_verifies_final_tree_hash(tmp_path: Path) -> None:
+    base = _init_repo(tmp_path)
+    (tmp_path / "m.py").write_text("def add(a, b): return a + b\n", encoding="utf-8")
+    pkg = build_review_package(
+        tmp_path,
+        run_id="tree-1",
+        repo="demo",
+        base=base,
+        commits=[CommitGroup(message="Fix addition bug", files=["m.py"])],
+        report={},
+    )
+    commits = deliver_approved_package(tmp_path, pkg, push=False)
+    assert len(commits) == 1
+    verify_final_tree_hash(tmp_path, pkg.tree)
+
+    with pytest.raises(ApprovalError, match="differs from approved tree"):
+        verify_final_tree_hash(tmp_path, "0" * 40)

@@ -15,6 +15,7 @@ from repopilot.agents.engineer import run_engineer
 from repopilot.agents.planner import plan_status, run_planner
 from repopilot.agents.reviewer import is_review_approved, run_reviewer
 from repopilot.agents.schemas import Analysis, Finding, Task
+from repopilot.approval.commit import deliver_approved_package
 from repopilot.approval.gate import validate_approval_decision
 from repopilot.approval.package import build_review_package, group_files_into_commits
 from repopilot.config import Settings
@@ -313,6 +314,18 @@ def _make_approval_node() -> Any:
     return approval
 
 
+def _make_deliver_node() -> Any:
+    def deliver(state: RunState) -> Any:
+        commits = deliver_approved_package(
+            state["ws"],
+            state["package"],
+            push=state.get("push", False),
+        )
+        return {"commits": commits, "status": "COMPLETED"}
+
+    return deliver
+
+
 def build_approval_graph(
     *,
     client: ModelClient,
@@ -345,6 +358,7 @@ def build_approval_graph(
     )
     graph.add_node("package", _make_package_node())
     graph.add_node("approval", _make_approval_node())
+    graph.add_node("deliver", _make_deliver_node())
     graph.add_edge(START, "analyze")
     graph.add_edge("analyze", "plan")
     graph.add_conditional_edges(
@@ -364,7 +378,11 @@ def build_approval_graph(
     graph.add_edge("package", "approval")
     graph.add_conditional_edges(
         "approval",
-        lambda s: "implement" if s.get("status") == "REPAIR" else END,
-        ["implement", END],
+        lambda s: {
+            "APPROVED": "deliver",
+            "REPAIR": "implement",
+        }.get(s.get("status", ""), END),
+        ["deliver", "implement", END],
     )
+    graph.add_edge("deliver", END)
     return graph.compile(checkpointer=checkpointer or InMemorySaver())

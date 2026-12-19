@@ -50,3 +50,29 @@ def commit_approved_groups(
         run_git(ws, "commit", "-qm", group.message)
     raw = run_git(ws, "log", "--format=%H %s", f"{pkg.base}..HEAD")
     return [line for line in raw.splitlines() if line.strip()]
+
+
+def verify_final_tree_hash(ws: str | Path, expected_tree: str) -> None:
+    """Verify `HEAD^{tree}` matches the exact approved tree hash before any push."""
+    actual = run_git(ws, "rev-parse", "HEAD^{tree}")
+    if actual != expected_tree:
+        raise ApprovalError(
+            f"Committed tree {actual} differs from approved tree {expected_tree}; refusing push"
+        )
+
+
+def deliver_approved_package(
+    ws: str | Path,
+    package: ReviewPackage | Mapping[str, Any],
+    *,
+    push: bool = False,
+) -> list[str]:
+    """Recheck workspace, branch, commit approved groups, verify tree, and optionally push."""
+    pkg = _as_package(package)
+    recheck_workspace_before_commit(ws, pkg)
+    branch = create_feature_branch(ws, pkg.run_id)
+    commits = commit_approved_groups(ws, pkg)
+    verify_final_tree_hash(ws, pkg.tree)
+    if push:
+        run_git(ws, "push", "origin", branch)
+    return commits
