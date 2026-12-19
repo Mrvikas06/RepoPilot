@@ -6,6 +6,7 @@ from typing import Any
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import interrupt
 
 from repopilot.agents.analyst import run_analyst
 from repopilot.agents.auditor import clean_findings, run_auditor
@@ -14,6 +15,7 @@ from repopilot.agents.engineer import run_engineer
 from repopilot.agents.planner import plan_status, run_planner
 from repopilot.agents.reviewer import is_review_approved, run_reviewer
 from repopilot.agents.schemas import Analysis, Finding, Task
+from repopilot.approval.package import build_review_package, group_files_into_commits
 from repopilot.config import Settings
 from repopilot.graph.state import RunState
 from repopilot.repo.editor import apply_edits, generate_unified_diff, list_changed_files
@@ -263,4 +265,89 @@ def build_verification_graph(
         lambda s: "implement" if s.get("status") == "REPAIR" else END,
         ["implement", END],
     )
+    return graph.compile(checkpointer=checkpointer or InMemorySaver())
+
+
+def _make_package_node() -> Any:
+    def package(state: RunState) -> Any:
+        ws = state["ws"]
+        tasks = [Task.model_validate(t) for t in state.get("tasks", [])]
+        changed = list_changed_files(ws, state["base"])
+        commits = group_files_into_commits(tasks, changed)
+        report = {
+            "baseline": state.get("baseline", {}),
+            "results": state.get("results", {}),
+            "review": state.get("review", {}),
+        }
+        pkg = build_review_package(
+            ws,
+            run_id=state["run_id"],
+            repo=state["repo"],
+            base=state["base"],
+            commits=commits,
+            report=report,
+        )
+        return {"package": pkg.model_dump(), "status": "AWAITING_APPROVAL"}
+
+    return package
+
+
+def _make_approval_node() -> Any:
+    def approval(state: RunState) -> Any:
+        decision = interrupt(state["package"])
+        return {"decision": decision, "status": "APPROVED"}
+
+    return approval
+
+
+def build_approval_graph(
+    *,
+    client: ModelClient,
+    settings: Settings,
+    checkpointer: BaseCheckpointSaver[Any] | None = None,
+    command_runner: CommandRunner | None = None,
+    max_attempts: int = 3,
+) -> Any:
+    """Build verification pipeline pausing at `approval` until human resume."""
+    graph = StateGraph(RunState)
+    graph.add_node(
+        "analyze",
+        _make_analyze_node(
+            client=client,
+            settings=settings,
+            record_baseline=True,
+            command_runner=command_runner,
+        ),
+    )
+    graph.add_node("plan", _make_plan_node(client=client, settings=settings))
+    graph.add_node("implement", _make_implement_node(client=client, settings=settings))
+    graph.add_node(
+        "check",
+        _make_check_node(
+            client=client,
+            settings=settings,
+            command_runner=command_runner,
+            max_attempts=max_attempts,
+        ),
+    )
+    graph.add_node("package", _make_package_node())
+    graph.add_node("approval", _make_approval_node())
+    graph.add_edge(START, "analyze")
+    graph.add_edge("analyze", "plan")
+    graph.add_conditional_edges(
+        "plan",
+        lambda s: "implement" if s.get("tasks") else END,
+        ["implement", END],
+    )
+    graph.add_edge("implement", "check")
+    graph.add_conditional_edges(
+        "check",
+        lambda s: {
+            "AWAITING_APPROVAL": "package",
+            "REPAIR": "implement",
+        }.get(s.get("status", ""), END),
+        ["package", "implement", END],
+    )
+    graph.add_edge("package", "approval")
+    graph.add_edge("approval", END)
     return graph.compile(checkpointer=checkpointer or InMemorySaver())
