@@ -15,8 +15,10 @@ from repopilot.agents.engineer import run_engineer
 from repopilot.agents.planner import plan_status, run_planner
 from repopilot.agents.reviewer import is_review_approved, run_reviewer
 from repopilot.agents.schemas import Analysis, Finding, Task
+from repopilot.approval.gate import validate_approval_decision
 from repopilot.approval.package import build_review_package, group_files_into_commits
 from repopilot.config import Settings
+from repopilot.errors import ApprovalError
 from repopilot.graph.state import RunState
 from repopilot.repo.editor import apply_edits, generate_unified_diff, list_changed_files
 from repopilot.repo.git_ops import ensure_clean_tree, get_base_commit
@@ -295,7 +297,16 @@ def _make_package_node() -> Any:
 def _make_approval_node() -> Any:
     def approval(state: RunState) -> Any:
         decision = interrupt(state["package"])
-        return {"decision": decision, "status": "APPROVED"}
+        action = decision.get("action")
+        if action == "approve":
+            validate_approval_decision(decision, state["package"])
+            return {"decision": decision, "status": "APPROVED"}
+        if action == "request_changes":
+            feedback = str(decision.get("feedback", "")).strip()
+            if not feedback:
+                raise ApprovalError("Change request requires non-empty feedback")
+            return {"feedback": feedback, "attempts": 0, "status": "REPAIR"}
+        return {"decision": decision, "status": "REJECTED"}
 
     return approval
 
@@ -349,5 +360,9 @@ def build_approval_graph(
         ["package", "implement", END],
     )
     graph.add_edge("package", "approval")
-    graph.add_edge("approval", END)
+    graph.add_conditional_edges(
+        "approval",
+        lambda s: "implement" if s.get("status") == "REPAIR" else END,
+        ["implement", END],
+    )
     return graph.compile(checkpointer=checkpointer or InMemorySaver())
