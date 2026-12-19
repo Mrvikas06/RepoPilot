@@ -134,3 +134,22 @@ def test_approval_graph_handles_change_request_feedback(tmp_path: Path) -> None:
     assert "__interrupt__" in paused_again
     assert engineer_calls == 2
     assert "a: int, b: int" in paused_again["__interrupt__"][0].value["diff"]
+
+
+def test_approval_graph_handles_rejected_change_set(tmp_path: Path) -> None:
+    _init_repo(tmp_path, {"m.py": "def add(a, b): return a - b\n"})
+    app = build_approval_graph(
+        client=_fake_client(),
+        settings=Settings(_env_file=None),
+        command_runner=_pass_runner,
+    )
+    cfg = {"configurable": {"thread_id": "rej-1"}}
+    paused = app.invoke(
+        {"run_id": "rej-1", "repo": "demo", "ws": str(tmp_path), "checks": {"tests": "pytest"}},
+        cfg,
+    )
+    assert "__interrupt__" in paused
+
+    out = app.invoke(Command(resume={"action": "reject", "user": "vikas"}), cfg)
+    assert out["status"] == "REJECTED"
+    assert run_git(tmp_path, "rev-list", "--count", "--all") == "1"

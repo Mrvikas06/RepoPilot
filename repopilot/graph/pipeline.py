@@ -306,7 +306,9 @@ def _make_approval_node() -> Any:
             if not feedback:
                 raise ApprovalError("Change request requires non-empty feedback")
             return {"feedback": feedback, "attempts": 0, "status": "REPAIR"}
-        return {"decision": decision, "status": "REJECTED"}
+        if action == "reject":
+            return {"decision": decision, "status": "REJECTED"}
+        raise ApprovalError(f"Unsupported approval action: {action!r}")
 
     return approval
 
