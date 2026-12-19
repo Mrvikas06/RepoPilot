@@ -3,12 +3,14 @@
 import subprocess
 from pathlib import Path
 
+import pytest
 from langgraph.types import Command
 
 from repopilot.agents.client import FakeModelClient
 from repopilot.agents.schemas import Analysis, Audit, Edit, Finding, Patch, Plan, Review, Task
 from repopilot.approval.gate import ApprovalAuditLog
 from repopilot.config import Settings
+from repopilot.errors import ApprovalError
 from repopilot.graph.pipeline import build_approval_graph
 from repopilot.repo.git_ops import run_git
 
@@ -89,3 +91,15 @@ def test_commits_happen_only_after_explicit_approval(tmp_path: Path) -> None:
         "APPROVED",
         "COMMITTED",
     ]
+
+
+def test_stale_diff_or_workspace_tampering_blocks_commit(tmp_path: Path) -> None:
+    app, cfg, pkg, _audit = _start_paused_run(tmp_path, "stale-1")
+    (tmp_path / "tamper.py").write_text("evil = True\n", encoding="utf-8")
+
+    with pytest.raises(ApprovalError, match="Workspace tree"):
+        app.invoke(  # type: ignore[attr-defined]
+            Command(resume={**pkg, "action": "approve", "user": "vikas"}),
+            cfg,
+        )
+    assert run_git(tmp_path, "rev-list", "--count", "--all") == "1"
