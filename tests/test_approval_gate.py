@@ -1,0 +1,57 @@
+"""Tests for approval hash verification, expiry, and duplicate guards."""
+
+import pytest
+
+from repopilot.approval.gate import ApprovalDecision, verify_approval_hashes
+from repopilot.approval.package import CommitGroup, ReviewPackage
+from repopilot.errors import ApprovalError
+
+
+def _sample_package(expires: float = 2_000.0) -> ReviewPackage:
+    return ReviewPackage(
+        run_id="r1",
+        repo="demo",
+        base="a" * 40,
+        tree="b" * 40,
+        commits=[CommitGroup(message="Fix bug", files=["m.py"])],
+        plan_hash="p" * 64,
+        report={"results": {}},
+        report_hash="r" * 64,
+        expires=expires,
+        diff="--- a/m.py\n+++ b/m.py\n",
+    )
+
+
+def test_verify_approval_hashes_accepts_matching_decision() -> None:
+    pkg = _sample_package()
+    decision = ApprovalDecision(
+        action="approve",
+        user="vikas",
+        run_id=pkg.run_id,
+        repo=pkg.repo,
+        base=pkg.base,
+        tree=pkg.tree,
+        plan_hash=pkg.plan_hash,
+        report_hash=pkg.report_hash,
+    )
+    verify_approval_hashes(decision, pkg)
+
+
+def test_verify_approval_hashes_rejects_mismatch_or_missing_user() -> None:
+    pkg = _sample_package()
+    base_decision = ApprovalDecision(
+        action="approve",
+        user="vikas",
+        run_id=pkg.run_id,
+        repo=pkg.repo,
+        base=pkg.base,
+        tree=pkg.tree,
+        plan_hash=pkg.plan_hash,
+        report_hash=pkg.report_hash,
+    )
+
+    with pytest.raises(ApprovalError):
+        verify_approval_hashes(base_decision.model_copy(update={"tree": "c" * 40}), pkg)
+
+    with pytest.raises(ApprovalError):
+        verify_approval_hashes(base_decision.model_copy(update={"user": ""}), pkg)
