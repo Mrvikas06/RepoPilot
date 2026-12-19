@@ -35,3 +35,18 @@ def create_feature_branch(ws: str | Path, run_id: str) -> str:
     run_git(ws, "switch", "-c", branch)
     run_git(ws, "reset", "-q")
     return branch
+
+
+def commit_approved_groups(
+    ws: str | Path,
+    package: ReviewPackage | Mapping[str, Any],
+) -> list[str]:
+    """Commit each approved file group sequentially and return `<sha> <subject>` lines."""
+    pkg = _as_package(package)
+    for group in pkg.commits:
+        if not group.files:
+            continue
+        run_git(ws, "add", "-A", "--", *group.files)
+        run_git(ws, "commit", "-qm", group.message)
+    raw = run_git(ws, "log", "--format=%H %s", f"{pkg.base}..HEAD")
+    return [line for line in raw.splitlines() if line.strip()]

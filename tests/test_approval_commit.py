@@ -5,7 +5,11 @@ from pathlib import Path
 
 import pytest
 
-from repopilot.approval.commit import create_feature_branch, recheck_workspace_before_commit
+from repopilot.approval.commit import (
+    commit_approved_groups,
+    create_feature_branch,
+    recheck_workspace_before_commit,
+)
 from repopilot.approval.package import CommitGroup, build_review_package
 from repopilot.errors import ApprovalError
 from repopilot.repo.git_ops import get_base_commit, run_git
@@ -54,3 +58,25 @@ def test_create_feature_branch_switches_to_isolated_branch(tmp_path: Path) -> No
     branch = create_feature_branch(tmp_path, "run-42")
     assert branch == "repopilot/run-42"
     assert run_git(tmp_path, "rev-parse", "--abbrev-ref", "HEAD") == "repopilot/run-42"
+
+
+def test_commit_approved_groups_creates_one_commit_per_group(tmp_path: Path) -> None:
+    base = _init_repo(tmp_path)
+    (tmp_path / "m.py").write_text("def add(a, b): return a + b\n", encoding="utf-8")
+    (tmp_path / "test_m.py").write_text("def test_add(): pass\n", encoding="utf-8")
+    pkg = build_review_package(
+        tmp_path,
+        run_id="grp-1",
+        repo="demo",
+        base=base,
+        commits=[
+            CommitGroup(message="Fix addition bug", files=["m.py"]),
+            CommitGroup(message="Add regression tests", files=["test_m.py"]),
+        ],
+        report={},
+    )
+    create_feature_branch(tmp_path, pkg.run_id)
+    commits = commit_approved_groups(tmp_path, pkg)
+    assert len(commits) == 2
+    assert commits[0].endswith("Add regression tests")
+    assert commits[1].endswith("Fix addition bug")
