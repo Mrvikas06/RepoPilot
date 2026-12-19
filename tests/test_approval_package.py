@@ -3,7 +3,8 @@
 import subprocess
 from pathlib import Path
 
-from repopilot.approval.package import CommitGroup, build_review_package
+from repopilot.agents.schemas import Task
+from repopilot.approval.package import CommitGroup, build_review_package, group_files_into_commits
 from repopilot.repo.git_ops import get_base_commit
 
 
@@ -40,3 +41,27 @@ def test_build_review_package_hashes_tree_plan_and_report(tmp_path: Path) -> Non
     assert len(pkg.report_hash) == 64
     assert pkg.expires == 1_600.0
     assert "+def add(a, b): return a + b" in pkg.diff
+
+
+def test_group_files_into_commits_assigns_tasks_and_leftover_tests() -> None:
+    tasks = [
+        Task(
+            id="T1",
+            instruction="Fix add",
+            files=["m.py"],
+            acceptance="ok",
+            commit_message="Fix addition bug",
+        ),
+        Task(
+            id="T2",
+            instruction="Unused",
+            files=["other.py"],
+            acceptance="ok",
+            commit_message="Update other",
+        ),
+    ]
+    groups = group_files_into_commits(tasks, ["m.py", "tests/test_m.py"])
+    assert [g.model_dump() for g in groups] == [
+        {"message": "Fix addition bug", "files": ["m.py"]},
+        {"message": "Add regression tests", "files": ["tests/test_m.py"]},
+    ]
