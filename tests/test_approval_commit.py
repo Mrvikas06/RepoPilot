@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from repopilot.approval.commit import recheck_workspace_before_commit
+from repopilot.approval.commit import create_feature_branch, recheck_workspace_before_commit
 from repopilot.approval.package import CommitGroup, build_review_package
 from repopilot.errors import ApprovalError
-from repopilot.repo.git_ops import get_base_commit
+from repopilot.repo.git_ops import get_base_commit, run_git
 
 
 def _init_repo(root: Path) -> str:
@@ -47,3 +47,10 @@ def test_recheck_workspace_before_commit_blocks_moved_base_or_modified_tree(
     bad_base_pkg = pkg.model_copy(update={"base": "0" * 40})
     with pytest.raises(ApprovalError, match="Base commit"):
         recheck_workspace_before_commit(tmp_path, bad_base_pkg)
+
+
+def test_create_feature_branch_switches_to_isolated_branch(tmp_path: Path) -> None:
+    _init_repo(tmp_path)
+    branch = create_feature_branch(tmp_path, "run-42")
+    assert branch == "repopilot/run-42"
+    assert run_git(tmp_path, "rev-parse", "--abbrev-ref", "HEAD") == "repopilot/run-42"

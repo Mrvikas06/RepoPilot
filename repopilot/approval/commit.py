@@ -7,7 +7,7 @@ from typing import Any
 from repopilot.approval.hashing import hash_git_tree
 from repopilot.approval.package import ReviewPackage
 from repopilot.errors import ApprovalError
-from repopilot.repo.git_ops import get_base_commit
+from repopilot.repo.git_ops import get_base_commit, run_git
 
 
 def _as_package(package: ReviewPackage | Mapping[str, Any]) -> ReviewPackage:
@@ -24,3 +24,14 @@ def recheck_workspace_before_commit(
         raise ApprovalError("Base commit changed after review")
     if hash_git_tree(ws) != pkg.tree:
         raise ApprovalError("Workspace tree changed after review")
+
+
+def create_feature_branch(ws: str | Path, run_id: str) -> str:
+    """Create and switch to an isolated `repopilot/<run_id>` feature branch."""
+    clean_id = run_id.strip()
+    if not clean_id or any(ch.isspace() for ch in clean_id) or ".." in clean_id:
+        raise ApprovalError(f"Invalid run_id for feature branch: {run_id!r}")
+    branch = f"repopilot/{clean_id}"
+    run_git(ws, "switch", "-c", branch)
+    run_git(ws, "reset", "-q")
+    return branch
