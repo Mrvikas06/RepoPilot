@@ -2,7 +2,11 @@
 
 import pytest
 
-from repopilot.approval.gate import ApprovalDecision, verify_approval_hashes
+from repopilot.approval.gate import (
+    ApprovalDecision,
+    validate_approval_decision,
+    verify_approval_hashes,
+)
 from repopilot.approval.package import CommitGroup, ReviewPackage
 from repopilot.errors import ApprovalError
 
@@ -55,3 +59,20 @@ def test_verify_approval_hashes_rejects_mismatch_or_missing_user() -> None:
 
     with pytest.raises(ApprovalError):
         verify_approval_hashes(base_decision.model_copy(update={"user": ""}), pkg)
+
+
+def test_validate_approval_decision_expires_old_requests() -> None:
+    pkg = _sample_package(expires=1_000.0)
+    decision = ApprovalDecision(
+        action="approve",
+        user="vikas",
+        run_id=pkg.run_id,
+        repo=pkg.repo,
+        base=pkg.base,
+        tree=pkg.tree,
+        plan_hash=pkg.plan_hash,
+        report_hash=pkg.report_hash,
+    )
+    validate_approval_decision(decision, pkg, now=999.0)
+    with pytest.raises(ApprovalError, match="expired"):
+        validate_approval_decision(decision, pkg, now=1_001.0)
