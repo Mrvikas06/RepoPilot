@@ -119,3 +119,16 @@ def test_expired_approval_is_rejected_and_audited(
         )
     assert run_git(tmp_path, "rev-list", "--count", "--all") == "1"
     assert audit_log.events[-1].event_type == "APPROVAL_BLOCKED"
+
+
+def test_duplicate_approval_request_id_is_rejected(tmp_path: Path) -> None:
+    app, cfg, pkg, audit_log = _start_paused_run(tmp_path, "dup-1")
+    out = app.invoke(  # type: ignore[attr-defined]
+        Command(resume={**pkg, "action": "approve", "user": "vikas", "request_id": "req-dup"}),
+        cfg,
+    )
+    assert out["status"] == "COMPLETED"
+    assert run_git(tmp_path, "rev-list", "--count", "--all") == "2"
+
+    with pytest.raises(ApprovalError, match="Duplicate"):
+        audit_log.claim_request("dup-1", "req-dup")
