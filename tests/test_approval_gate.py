@@ -3,6 +3,7 @@
 import pytest
 
 from repopilot.approval.gate import (
+    ApprovalAuditLog,
     ApprovalDecision,
     validate_approval_decision,
     verify_approval_hashes,
@@ -76,3 +77,14 @@ def test_validate_approval_decision_expires_old_requests() -> None:
     validate_approval_decision(decision, pkg, now=999.0)
     with pytest.raises(ApprovalError, match="expired"):
         validate_approval_decision(decision, pkg, now=1_001.0)
+
+
+def test_approval_audit_log_records_events_and_blocks_duplicate_requests() -> None:
+    log = ApprovalAuditLog()
+    ev = log.record("PACKAGE_CREATED", run_id="r1", tree_hash="b" * 40, detail="1 commit(s)")
+    assert ev.event_type == "PACKAGE_CREATED"
+    assert len(log.events) == 1
+
+    log.claim_request("r1", "req-123")
+    with pytest.raises(ApprovalError, match="Duplicate"):
+        log.claim_request("r1", "req-123")

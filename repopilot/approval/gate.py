@@ -2,12 +2,22 @@
 
 import time
 from collections.abc import Mapping
+from datetime import UTC, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from repopilot.approval.package import ReviewPackage
 from repopilot.errors import ApprovalError
+
+AuditEventType = Literal[
+    "PACKAGE_CREATED",
+    "APPROVED",
+    "CHANGES_REQUESTED",
+    "REJECTED",
+    "COMMITTED",
+    "APPROVAL_BLOCKED",
+]
 
 REQUIRED_APPROVAL_FIELDS: tuple[str, ...] = (
     "run_id",
@@ -72,3 +82,51 @@ def validate_approval_decision(
     """Verify approval hashes, authenticated user, and expiration window."""
     verify_approval_hashes(decision, package)
     verify_approval_not_expired(package, now=now)
+
+
+class ApprovalAuditEvent(BaseModel):
+    """Immutable audit record for an approval lifecycle event."""
+
+    event_type: AuditEventType
+    run_id: str
+    user: str = ""
+    tree_hash: str = ""
+    detail: str = ""
+    timestamp: str = Field(default_factory=lambda: datetime.now(UTC).isoformat())
+
+
+class ApprovalAuditLog:
+    """In-memory append-only audit log and duplicate-request guard."""
+
+    def __init__(self) -> None:
+        self.events: list[ApprovalAuditEvent] = []
+        self._processed_requests: set[tuple[str, str]] = set()
+
+    def record(
+        self,
+        event_type: AuditEventType,
+        *,
+        run_id: str,
+        user: str = "",
+        tree_hash: str = "",
+        detail: str = "",
+    ) -> ApprovalAuditEvent:
+        event = ApprovalAuditEvent(
+            event_type=event_type,
+            run_id=run_id,
+            user=user,
+            tree_hash=tree_hash,
+            detail=detail,
+        )
+        self.events.append(event)
+        return event
+
+    def claim_request(self, run_id: str, request_id: str) -> None:
+        """Reject duplicate approval submissions carrying the same `request_id`."""
+        clean_req = request_id.strip()
+        if not clean_req:
+            return
+        key = (run_id, clean_req)
+        if key in self._processed_requests:
+            raise ApprovalError(f"Duplicate approval request: {clean_req}")
+        self._processed_requests.add(key)

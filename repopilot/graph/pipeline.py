@@ -16,7 +16,7 @@ from repopilot.agents.planner import plan_status, run_planner
 from repopilot.agents.reviewer import is_review_approved, run_reviewer
 from repopilot.agents.schemas import Analysis, Finding, Task
 from repopilot.approval.commit import deliver_approved_package
-from repopilot.approval.gate import validate_approval_decision
+from repopilot.approval.gate import ApprovalAuditLog, validate_approval_decision
 from repopilot.approval.package import build_review_package, group_files_into_commits
 from repopilot.config import Settings
 from repopilot.errors import ApprovalError
@@ -271,7 +271,7 @@ def build_verification_graph(
     return graph.compile(checkpointer=checkpointer or InMemorySaver())
 
 
-def _make_package_node() -> Any:
+def _make_package_node(audit_log: ApprovalAuditLog | None = None) -> Any:
     def package(state: RunState) -> Any:
         ws = state["ws"]
         tasks = [Task.model_validate(t) for t in state.get("tasks", [])]
@@ -290,37 +290,83 @@ def _make_package_node() -> Any:
             commits=commits,
             report=report,
         )
+        if audit_log is not None:
+            audit_log.record(
+                "PACKAGE_CREATED",
+                run_id=pkg.run_id,
+                tree_hash=pkg.tree,
+                detail=f"{len(pkg.commits)} commit(s)",
+            )
         return {"package": pkg.model_dump(), "status": "AWAITING_APPROVAL"}
 
     return package
 
 
-def _make_approval_node() -> Any:
+def _make_approval_node(audit_log: ApprovalAuditLog | None = None) -> Any:
     def approval(state: RunState) -> Any:
         decision = interrupt(state["package"])
         action = decision.get("action")
+        run_id = str(state.get("run_id", ""))
+        user = str(decision.get("user", ""))
+        tree_hash = str(state["package"].get("tree", ""))
+        req_id = str(decision.get("request_id", ""))
+
+        if audit_log is not None and req_id:
+            audit_log.claim_request(run_id, req_id)
+
         if action == "approve":
-            validate_approval_decision(decision, state["package"])
+            try:
+                validate_approval_decision(decision, state["package"])
+            except ApprovalError as exc:
+                if audit_log is not None:
+                    audit_log.record(
+                        "APPROVAL_BLOCKED",
+                        run_id=run_id,
+                        user=user,
+                        tree_hash=tree_hash,
+                        detail=exc.message,
+                    )
+                raise
+            if audit_log is not None:
+                audit_log.record("APPROVED", run_id=run_id, user=user, tree_hash=tree_hash)
             return {"decision": decision, "status": "APPROVED"}
         if action == "request_changes":
             feedback = str(decision.get("feedback", "")).strip()
             if not feedback:
                 raise ApprovalError("Change request requires non-empty feedback")
+            if audit_log is not None:
+                audit_log.record(
+                    "CHANGES_REQUESTED",
+                    run_id=run_id,
+                    user=user,
+                    tree_hash=tree_hash,
+                    detail=feedback,
+                )
             return {"feedback": feedback, "attempts": 0, "status": "REPAIR"}
         if action == "reject":
+            if audit_log is not None:
+                audit_log.record("REJECTED", run_id=run_id, user=user, tree_hash=tree_hash)
             return {"decision": decision, "status": "REJECTED"}
         raise ApprovalError(f"Unsupported approval action: {action!r}")
 
     return approval
 
 
-def _make_deliver_node() -> Any:
+def _make_deliver_node(audit_log: ApprovalAuditLog | None = None) -> Any:
     def deliver(state: RunState) -> Any:
         commits = deliver_approved_package(
             state["ws"],
             state["package"],
             push=state.get("push", False),
         )
+        if audit_log is not None:
+            audit_log.record(
+                "COMMITTED",
+                run_id=str(state.get("run_id", "")),
+                user=str(state.get("decision", {}).get("user", "")),
+                tree_hash=str(state["package"].get("tree", "")),
+                detail=f"{len(commits)} commit(s)",
+            )
         return {"commits": commits, "status": "COMPLETED"}
 
     return deliver
@@ -333,6 +379,7 @@ def build_approval_graph(
     checkpointer: BaseCheckpointSaver[Any] | None = None,
     command_runner: CommandRunner | None = None,
     max_attempts: int = 3,
+    audit_log: ApprovalAuditLog | None = None,
 ) -> Any:
     """Build verification pipeline pausing at `approval` until human resume."""
     graph = StateGraph(RunState)
@@ -356,9 +403,9 @@ def build_approval_graph(
             max_attempts=max_attempts,
         ),
     )
-    graph.add_node("package", _make_package_node())
-    graph.add_node("approval", _make_approval_node())
-    graph.add_node("deliver", _make_deliver_node())
+    graph.add_node("package", _make_package_node(audit_log))
+    graph.add_node("approval", _make_approval_node(audit_log))
+    graph.add_node("deliver", _make_deliver_node(audit_log))
     graph.add_edge(START, "analyze")
     graph.add_edge("analyze", "plan")
     graph.add_conditional_edges(
