@@ -1,0 +1,26 @@
+"""Deterministic Git branch creation, grouped commits, and tree verification."""
+
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+from repopilot.approval.hashing import hash_git_tree
+from repopilot.approval.package import ReviewPackage
+from repopilot.errors import ApprovalError
+from repopilot.repo.git_ops import get_base_commit
+
+
+def _as_package(package: ReviewPackage | Mapping[str, Any]) -> ReviewPackage:
+    return package if isinstance(package, ReviewPackage) else ReviewPackage.model_validate(package)
+
+
+def recheck_workspace_before_commit(
+    ws: str | Path,
+    package: ReviewPackage | Mapping[str, Any],
+) -> None:
+    """Verify neither the base commit nor the working tree changed since review."""
+    pkg = _as_package(package)
+    if get_base_commit(ws) != pkg.base:
+        raise ApprovalError("Base commit changed after review")
+    if hash_git_tree(ws) != pkg.tree:
+        raise ApprovalError("Workspace tree changed after review")
