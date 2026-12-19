@@ -132,3 +132,15 @@ def test_duplicate_approval_request_id_is_rejected(tmp_path: Path) -> None:
 
     with pytest.raises(ApprovalError, match="Duplicate"):
         audit_log.claim_request("dup-1", "req-dup")
+
+
+def test_rejection_leaves_repository_uncommitted_and_unbranched(tmp_path: Path) -> None:
+    app, cfg, _pkg, audit_log = _start_paused_run(tmp_path, "rej-flow-1")
+    out = app.invoke(  # type: ignore[attr-defined]
+        Command(resume={"action": "reject", "user": "vikas"}),
+        cfg,
+    )
+    assert out["status"] == "REJECTED"
+    assert run_git(tmp_path, "rev-list", "--count", "--all") == "1"
+    assert run_git(tmp_path, "branch", "--list", "repopilot/*") == ""
+    assert audit_log.events[-1].event_type == "REJECTED"
