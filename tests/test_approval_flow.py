@@ -103,3 +103,19 @@ def test_stale_diff_or_workspace_tampering_blocks_commit(tmp_path: Path) -> None
             cfg,
         )
     assert run_git(tmp_path, "rev-list", "--count", "--all") == "1"
+
+
+def test_expired_approval_is_rejected_and_audited(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app, cfg, pkg, audit_log = _start_paused_run(tmp_path, "exp-1")
+    expired_at = float(pkg["expires"]) + 5.0  # type: ignore[arg-type]
+    monkeypatch.setattr("repopilot.approval.gate.time.time", lambda: expired_at)
+
+    with pytest.raises(ApprovalError, match="expired"):
+        app.invoke(  # type: ignore[attr-defined]
+            Command(resume={**pkg, "action": "approve", "user": "vikas"}),
+            cfg,
+        )
+    assert run_git(tmp_path, "rev-list", "--count", "--all") == "1"
+    assert audit_log.events[-1].event_type == "APPROVAL_BLOCKED"
