@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -18,3 +19,12 @@ def canonical_digest(obj: Any) -> str:
     """Return a deterministic SHA-256 hex digest of a JSON-serializable object."""
     encoded = json.dumps(obj, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
+
+
+def hash_commit_plan(commits: Sequence[Mapping[str, Any]]) -> str:
+    """Return a deterministic SHA-256 digest of the proposed commit plan."""
+    normalized = [
+        {"message": str(c["message"]), "files": sorted(str(f) for f in c["files"])}
+        for c in commits
+    ]
+    return canonical_digest(normalized)

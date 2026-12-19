@@ -3,7 +3,7 @@
 import subprocess
 from pathlib import Path
 
-from repopilot.approval.hashing import hash_git_tree
+from repopilot.approval.hashing import hash_commit_plan, hash_git_tree
 
 
 def _init_repo(root: Path) -> None:
@@ -27,3 +27,14 @@ def test_hash_git_tree_is_deterministic_and_changes_on_edit(tmp_path: Path) -> N
     (tmp_path / "m.py").write_text("x = 2\n", encoding="utf-8")
     second = hash_git_tree(tmp_path)
     assert second != first
+
+
+def test_hash_commit_plan_normalizes_file_order_and_detects_changes() -> None:
+    plan_a = [{"message": "Fix bug", "files": ["b.py", "a.py"]}]
+    plan_b = [{"message": "Fix bug", "files": ["a.py", "b.py"]}]
+    plan_c = [{"message": "Rename commit", "files": ["a.py", "b.py"]}]
+
+    digest_a = hash_commit_plan(plan_a)
+    assert len(digest_a) == 64
+    assert digest_a == hash_commit_plan(plan_b)
+    assert digest_a != hash_commit_plan(plan_c)
