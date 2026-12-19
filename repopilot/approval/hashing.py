@@ -28,3 +28,8 @@ def hash_commit_plan(commits: Sequence[Mapping[str, Any]]) -> str:
         for c in commits
     ]
     return canonical_digest(normalized)
+
+
+def hash_verification_report(report: Mapping[str, Any]) -> str:
+    """Return a deterministic SHA-256 digest of baseline, check results, and review."""
+    return canonical_digest(dict(report))
