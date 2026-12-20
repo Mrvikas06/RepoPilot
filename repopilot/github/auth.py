@@ -1,10 +1,30 @@
 """GitHub App JWT signing and installation access token management."""
 
 import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
 
+import httpx
 import jwt
 
-from repopilot.errors import ConfigurationError
+from repopilot.config import Settings
+from repopilot.errors import ConfigurationError, RepoPilotError
+
+
+class GitHubAuthError(RepoPilotError):
+    """Raised when GitHub App authentication or token exchange fails."""
+
+    code = "github_auth_error"
+    status_code = 502
+
+
+@dataclass(frozen=True)
+class InstallationToken:
+    """Short-lived GitHub App installation access token."""
+
+    token: str
+    expires_at: float
 
 
 def sign_app_jwt(
@@ -25,3 +45,46 @@ def sign_app_jwt(
     }
     token = jwt.encode(payload, private_key_pem, algorithm="RS256")
     return str(token)
+
+
+class GitHubTokenManager:
+    """Fetches and caches GitHub App installation access tokens."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        http_client: httpx.Client | None = None,
+        now_fn: Callable[[], float] = time.time,
+    ) -> None:
+        self._settings = settings
+        self._now = now_fn
+        self._owns_client = http_client is None
+        self._client = http_client or httpx.Client(
+            base_url=settings.github_api_base_url,
+            timeout=15.0,
+        )
+        self._cache: dict[int, InstallationToken] = {}
+
+    def fetch_installation_token(self, installation_id: int) -> InstallationToken:
+        """Exchange an App JWT for a fresh installation access token."""
+        app_id, pem = self._settings.require_github_app_credentials()
+        app_jwt = sign_app_jwt(app_id, pem, now=self._now())
+        resp = self._client.post(
+            f"/app/installations/{installation_id}/access_tokens",
+            headers={
+                "Authorization": f"Bearer {app_jwt}",
+                "Accept": "application/vnd.github+json",
+                "X-GitHub-Api-Version": "2022-11-28",
+            },
+        )
+        if resp.status_code >= 400:
+            raise GitHubAuthError(
+                f"Failed to fetch installation token ({resp.status_code}): {resp.text}"
+            )
+        data = resp.json()
+        expires_iso = str(data["expires_at"]).replace("Z", "+00:00")
+        expires_at = datetime.fromisoformat(expires_iso).timestamp()
+        token_obj = InstallationToken(token=str(data["token"]), expires_at=expires_at)
+        self._cache[installation_id] = token_obj
+        return token_obj
