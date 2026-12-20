@@ -9,6 +9,28 @@ from urllib.parse import urlparse
 
 from repopilot.errors import ApprovalError, RepositoryAccessError
 
+
+class GitHubPushRejectedError(RepositoryAccessError):
+    """Raised when a remote Git push is rejected by branch protection or history rules."""
+
+    code = "git_push_rejected"
+    status_code = 409
+
+    def __init__(self, message: str, *, reason: str = "rejected") -> None:
+        super().__init__(message, status_code=409)
+        self.reason = reason
+
+
+def _classify_push_error(stderr: str) -> str:
+    lowered = stderr.lower()
+    if "non-fast-forward" in lowered or "fetch first" in lowered:
+        return "non_fast_forward"
+    if "protected branch" in lowered:
+        return "protected_branch"
+    if "permission" in lowered or "403" in lowered:
+        return "permission_denied"
+    return "rejected"
+
 GitRunner = Callable[
     [list[str], dict[str, str], float],
     subprocess.CompletedProcess[str],
@@ -129,6 +151,12 @@ def push_approved_branch(
     exec_fn = runner or _default_git_runner
     try:
         exec_fn(cmd, env, float(timeout))
-    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError) as exc:
-        detail = exc.stderr.strip() if isinstance(exc, subprocess.CalledProcessError) else str(exc)
-        raise RepositoryAccessError(f"Git push failed: {detail}") from exc
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or str(exc)).strip()
+        reason = _classify_push_error(detail)
+        raise GitHubPushRejectedError(
+            f"Git push rejected ({reason}): {detail}",
+            reason=reason,
+        ) from exc
+    except (subprocess.TimeoutExpired, FileNotFoundError) as exc:
+        raise RepositoryAccessError(f"Git push failed: {exc}") from exc

@@ -7,6 +7,7 @@ import pytest
 
 from repopilot.errors import ApprovalError, RepositoryAccessError
 from repopilot.github.git_remote import (
+    GitHubPushRejectedError,
     clone_without_persisting_tokens,
     detect_moved_base_branch,
     list_remote_branches,
@@ -105,3 +106,25 @@ def test_push_approved_branch_refuses_default_and_non_feature_branches(
     with pytest.raises(RepositoryAccessError, match="Refused push"):
         push_approved_branch(tmp_path, bad_branch, default_branch="develop", runner=fake_runner)
     assert called is False
+
+
+@pytest.mark.parametrize(
+    ("stderr", "expected_reason"),
+    [
+        ("! [rejected] repopilot/r1 -> repopilot/r1 (non-fast-forward)", "non_fast_forward"),
+        ("remote: error: GH006: Protected branch update failed", "protected_branch"),
+        ("remote: Permission to repo.git denied to user.", "permission_denied"),
+    ],
+)
+def test_push_approved_branch_classifies_rejected_push_errors(
+    tmp_path: Path, stderr: str, expected_reason: str
+) -> None:
+    def failing_runner(
+        cmd: list[str], _env: dict[str, str], _timeout: float
+    ) -> subprocess.CompletedProcess[str]:
+        raise subprocess.CalledProcessError(1, cmd, stderr=stderr)
+
+    with pytest.raises(GitHubPushRejectedError) as exc_info:
+        push_approved_branch(tmp_path, "repopilot/r1", runner=failing_runner)
+    assert exc_info.value.reason == expected_reason
+    assert exc_info.value.status_code == 409
