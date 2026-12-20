@@ -8,7 +8,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from repopilot.config import Settings
 from repopilot.errors import RepositoryAccessError
 from repopilot.github.auth import GitHubTokenManager
-from repopilot.github.client import GitHubClient
+from repopilot.github.client import GitHubClient, GitHubRateLimitError
 
 
 def _priv_pem() -> str:
@@ -173,3 +173,22 @@ def test_list_check_runs_returns_remote_ci_outcomes() -> None:
     assert len(runs) == 1
     assert runs[0].name == "CI / test"
     assert runs[0].conclusion == "success"
+
+
+def test_github_client_raises_rate_limit_error_with_retry_after() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/access_tokens"):
+            return httpx.Response(
+                201, json={"token": "ghs_1", "expires_at": "2030-01-01T00:00:00Z"}
+            )
+        return httpx.Response(
+            429,
+            headers={"Retry-After": "45", "X-RateLimit-Remaining": "0"},
+            json={"message": "API rate limit exceeded"},
+        )
+
+    gh = _make_client(handler)
+    with pytest.raises(GitHubRateLimitError) as exc_info:
+        gh.list_installation_repositories(42)
+    assert exc_info.value.status_code == 429
+    assert exc_info.value.retry_after_seconds == 45.0

@@ -17,6 +17,27 @@ class GitHubAPIError(RepoPilotError):
     status_code = 502
 
 
+class GitHubRateLimitError(GitHubAPIError):
+    """Raised when GitHub API rate limits are exhausted."""
+
+    code = "github_rate_limited"
+    status_code = 429
+
+    def __init__(self, message: str, *, retry_after_seconds: float | None = None) -> None:
+        super().__init__(message, status_code=429)
+        self.retry_after_seconds = retry_after_seconds
+
+
+def _parse_retry_after(headers: httpx.Headers) -> float | None:
+    raw = headers.get("Retry-After")
+    if raw is not None:
+        try:
+            return float(raw)
+        except ValueError:
+            return None
+    return None
+
+
 class GitHubRepository(BaseModel):
     """Summary of an installed GitHub repository."""
 
@@ -86,6 +107,14 @@ class GitHubClient:
             },
             json=json_body,
         )
+        if resp.status_code == 429 or (
+            resp.status_code == 403 and resp.headers.get("X-RateLimit-Remaining") == "0"
+        ):
+            retry_after = _parse_retry_after(resp.headers)
+            raise GitHubRateLimitError(
+                f"GitHub rate limit exceeded for {method} {path}",
+                retry_after_seconds=retry_after,
+            )
         if resp.status_code >= 400:
             raise GitHubAPIError(
                 f"GitHub API {method} {path} failed ({resp.status_code}): {resp.text}",
