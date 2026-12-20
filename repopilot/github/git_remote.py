@@ -108,12 +108,18 @@ def push_approved_branch(
     ws: str | Path,
     branch: str,
     *,
+    default_branch: str = "main",
     remote: str = "origin",
     token: str | None = None,
     timeout: int = 60,
     runner: GitRunner | None = None,
 ) -> None:
-    """Push an approved feature branch to `remote` without force-pushing."""
+    """Push an approved `repopilot/*` feature branch to `remote`, refusing default branches."""
+    clean = branch.strip()
+    protected = {default_branch.strip(), "main", "master"}
+    if not clean or clean in protected or not clean.startswith("repopilot/"):
+        raise RepositoryAccessError(f"Refused push to protected or non-feature branch: {branch!r}")
+
     cmd = ["git", "-c", "core.hooksPath=/dev/null", "-C", str(ws)]
     if token:
         cmd.extend(["-c", f"http.extraheader={_git_auth_header(token)}"])

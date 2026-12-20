@@ -87,3 +87,21 @@ def test_push_approved_branch_pushes_feature_branch_without_force(tmp_path: Path
     assert seen[0][-3:] == ["push", "origin", "repopilot/run-1"]
     assert "--force" not in seen[0]
     assert "-f" not in seen[0]
+
+
+@pytest.mark.parametrize("bad_branch", ["main", "master", "develop", "feature/other", ""])
+def test_push_approved_branch_refuses_default_and_non_feature_branches(
+    tmp_path: Path, bad_branch: str
+) -> None:
+    called = False
+
+    def fake_runner(
+        cmd: list[str], _env: dict[str, str], _timeout: float
+    ) -> subprocess.CompletedProcess[str]:
+        nonlocal called
+        called = True
+        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+    with pytest.raises(RepositoryAccessError, match="Refused push"):
+        push_approved_branch(tmp_path, bad_branch, default_branch="develop", runner=fake_runner)
+    assert called is False
