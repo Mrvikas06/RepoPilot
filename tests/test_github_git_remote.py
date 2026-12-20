@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from repopilot.errors import RepositoryAccessError
-from repopilot.github.git_remote import clone_without_persisting_tokens
+from repopilot.github.git_remote import clone_without_persisting_tokens, list_remote_branches
 
 
 def test_clone_without_persisting_tokens_uses_transient_header_and_blocks_url_creds(
@@ -38,3 +38,17 @@ def test_clone_without_persisting_tokens_uses_transient_header_and_blocks_url_cr
             dest,
             runner=fake_runner,
         )
+
+
+def test_list_remote_branches_parses_ls_remote_heads(tmp_path: Path) -> None:
+    def fake_runner(
+        cmd: list[str], _env: dict[str, str], _timeout: float
+    ) -> subprocess.CompletedProcess[str]:
+        stdout = (
+            f"{'a' * 40}\trefs/heads/main\n"
+            f"{'b' * 40}\trefs/heads/feature/auth\n"
+        )
+        return subprocess.CompletedProcess(cmd, 0, stdout=stdout, stderr="")
+
+    branches = list_remote_branches(tmp_path, runner=fake_runner)
+    assert branches == {"main": "a" * 40, "feature/auth": "b" * 40}

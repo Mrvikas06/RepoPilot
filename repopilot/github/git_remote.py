@@ -52,3 +52,33 @@ def clone_without_persisting_tokens(
         detail = exc.stderr.strip() if isinstance(exc, subprocess.CalledProcessError) else str(exc)
         raise RepositoryAccessError(f"Git clone failed: {detail}") from exc
     return Path(dest)
+
+
+def list_remote_branches(
+    ws: str | Path,
+    *,
+    remote: str = "origin",
+    token: str | None = None,
+    timeout: int = 30,
+    runner: GitRunner | None = None,
+) -> dict[str, str]:
+    """Return `{branch_name: commit_sha}` from `git ls-remote --heads`."""
+    cmd = ["git", "-c", "core.hooksPath=/dev/null", "-C", str(ws)]
+    if token:
+        cmd.extend(["-c", f"http.extraheader={_git_auth_header(token)}"])
+    cmd.extend(["ls-remote", "--heads", remote])
+
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    exec_fn = runner or _default_git_runner
+    try:
+        completed = exec_fn(cmd, env, float(timeout))
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError) as exc:
+        detail = exc.stderr.strip() if isinstance(exc, subprocess.CalledProcessError) else str(exc)
+        raise RepositoryAccessError(f"Failed to list remote branches: {detail}") from exc
+
+    branches: dict[str, str] = {}
+    for line in completed.stdout.splitlines():
+        if "\trefs/heads/" in line:
+            sha, ref = line.split("\t", 1)
+            branches[ref.removeprefix("refs/heads/")] = sha.strip()
+    return branches
