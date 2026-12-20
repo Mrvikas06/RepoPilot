@@ -88,3 +88,10 @@ class GitHubTokenManager:
         token_obj = InstallationToken(token=str(data["token"]), expires_at=expires_at)
         self._cache[installation_id] = token_obj
         return token_obj
+
+    def get_token(self, installation_id: int, *, refresh_buffer_seconds: float = 60.0) -> str:
+        """Return a valid cached installation token, refreshing if near or past expiry."""
+        cached = self._cache.get(installation_id)
+        if cached is not None and (self._now() + refresh_buffer_seconds) < cached.expires_at:
+            return cached.token
+        return self.fetch_installation_token(installation_id).token

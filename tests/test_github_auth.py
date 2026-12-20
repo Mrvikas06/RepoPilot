@@ -49,3 +49,32 @@ def test_fetch_installation_token_exchanges_jwt_for_token() -> None:
     tok = manager.fetch_installation_token(42)
     assert tok.token == "ghs_test_token"
     assert tok.expires_at > 1_700_000_000.0
+
+
+def test_get_token_caches_valid_and_refreshes_expired() -> None:
+    priv_pem, _ = _generate_rsa_pem()
+    current_time = 1_700_000_000.0
+    call_count = 0
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal call_count
+        call_count += 1
+        return httpx.Response(
+            201,
+            json={"token": f"ghs_tok_{call_count}", "expires_at": "2023-11-14T22:20:00Z"},
+        )
+
+    client = httpx.Client(base_url="https://api.github.com", transport=httpx.MockTransport(handler))
+    settings = Settings(_env_file=None, github_app_id="98765", github_app_private_key=priv_pem)
+    manager = GitHubTokenManager(settings, http_client=client, now_fn=lambda: current_time)
+
+    # First call fetches token (expires at 1_700_000_400)
+    assert manager.get_token(42) == "ghs_tok_1"
+    # Still valid 100s later -> cached
+    current_time = 1_700_000_100.0
+    assert manager.get_token(42) == "ghs_tok_1"
+    assert call_count == 1
+    # Within 60s refresh buffer -> refreshes
+    current_time = 1_700_000_350.0
+    assert manager.get_token(42) == "ghs_tok_2"
+    assert call_count == 2
