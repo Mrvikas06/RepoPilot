@@ -212,3 +212,10 @@ def test_list_installation_repositories_paginates_all_pages() -> None:
     repos = gh.list_installation_repositories(42)
     assert len(repos) == 101
     assert repos[-1].full_name == "org/last"
+
+
+@pytest.mark.parametrize("bad_name", ["invalid", "../evil", "a/b/c", "owner/repo with space"])
+def test_github_client_rejects_malformed_repo_full_name(bad_name: str) -> None:
+    gh = _make_client(lambda _req: httpx.Response(200, json={}))
+    with pytest.raises(RepositoryAccessError, match="Invalid GitHub repository name"):
+        gh.get_pull_request_status(42, bad_name, 1)

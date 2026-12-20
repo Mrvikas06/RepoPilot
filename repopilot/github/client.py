@@ -1,5 +1,6 @@
 """GitHub REST API client for repositories, pull requests, and check runs."""
 
+import re
 from typing import Any
 
 import httpx
@@ -8,6 +9,16 @@ from pydantic import BaseModel, Field
 from repopilot.config import Settings
 from repopilot.errors import RepoPilotError, RepositoryAccessError
 from repopilot.github.auth import GitHubTokenManager
+
+_REPO_NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+
+
+def validate_repo_full_name(full_name: str) -> str:
+    """Validate that `full_name` is strictly `owner/repo` without path traversal."""
+    clean = full_name.strip()
+    if not _REPO_NAME_RE.match(clean) or ".." in clean:
+        raise RepositoryAccessError(f"Invalid GitHub repository name: {full_name!r}")
+    return clean
 
 
 class GitHubAPIError(RepoPilotError):
@@ -160,12 +171,13 @@ class GitHubClient:
         require_push: bool = True,
     ) -> GitHubRepository:
         """Verify `full_name` is installed and has required permissions."""
+        validated = validate_repo_full_name(full_name)
         repos = self.list_installation_repositories(installation_id)
-        target = next((r for r in repos if r.full_name.lower() == full_name.lower()), None)
+        target = next((r for r in repos if r.full_name.lower() == validated.lower()), None)
         if target is None:
-            raise RepositoryAccessError(f"Repository {full_name} is not accessible to installation")
+            raise RepositoryAccessError(f"Repository {validated} is not accessible to installation")
         if require_push and not target.permissions.get("push", False):
-            raise RepositoryAccessError(f"Missing push permission for {full_name}")
+            raise RepositoryAccessError(f"Missing push permission for {validated}")
         return target
 
     def create_pull_request(
@@ -179,9 +191,10 @@ class GitHubClient:
         base: str,
     ) -> PullRequestInfo:
         """Open a Pull Request on `full_name` from `head` into `base`."""
+        validated = validate_repo_full_name(full_name)
         data = self._request(
             "POST",
-            f"/repos/{full_name}/pulls",
+            f"/repos/{validated}/pulls",
             installation_id=installation_id,
             json_body={"title": title, "body": body, "head": head, "base": base},
         )
@@ -203,9 +216,10 @@ class GitHubClient:
         pr_number: int,
     ) -> PullRequestInfo:
         """Fetch current open/merged/mergeable status for an existing Pull Request."""
+        validated = validate_repo_full_name(full_name)
         data = self._request(
             "GET",
-            f"/repos/{full_name}/pulls/{pr_number}",
+            f"/repos/{validated}/pulls/{pr_number}",
             installation_id=installation_id,
         )
         return PullRequestInfo(
@@ -226,9 +240,10 @@ class GitHubClient:
         ref: str,
     ) -> list[CheckRunSummary]:
         """Return check runs reported for commit or branch `ref`."""
+        validated = validate_repo_full_name(full_name)
         data = self._request(
             "GET",
-            f"/repos/{full_name}/commits/{ref}/check-runs",
+            f"/repos/{validated}/commits/{ref}/check-runs",
             installation_id=installation_id,
         )
         runs = data.get("check_runs", [])
