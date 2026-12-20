@@ -5,8 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from repopilot.errors import RepositoryAccessError
-from repopilot.github.git_remote import clone_without_persisting_tokens, list_remote_branches
+from repopilot.errors import ApprovalError, RepositoryAccessError
+from repopilot.github.git_remote import (
+    clone_without_persisting_tokens,
+    detect_moved_base_branch,
+    list_remote_branches,
+)
 
 
 def test_clone_without_persisting_tokens_uses_transient_header_and_blocks_url_creds(
@@ -52,3 +56,18 @@ def test_list_remote_branches_parses_ls_remote_heads(tmp_path: Path) -> None:
 
     branches = list_remote_branches(tmp_path, runner=fake_runner)
     assert branches == {"main": "a" * 40, "feature/auth": "b" * 40}
+
+
+def test_detect_moved_base_branch_raises_when_remote_sha_changes(tmp_path: Path) -> None:
+    def fake_runner(
+        cmd: list[str], _env: dict[str, str], _timeout: float
+    ) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(
+            cmd, 0, stdout=f"{'b' * 40}\trefs/heads/main\n", stderr=""
+        )
+
+    detect_moved_base_branch(tmp_path, "main", "b" * 40, runner=fake_runner)
+    with pytest.raises(ApprovalError, match="moved from"):
+        detect_moved_base_branch(tmp_path, "main", "a" * 40, runner=fake_runner)
+    with pytest.raises(ApprovalError, match="no longer exists"):
+        detect_moved_base_branch(tmp_path, "develop", "a" * 40, runner=fake_runner)

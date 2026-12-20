@@ -7,7 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import urlparse
 
-from repopilot.errors import RepositoryAccessError
+from repopilot.errors import ApprovalError, RepositoryAccessError
 
 GitRunner = Callable[
     [list[str], dict[str, str], float],
@@ -82,3 +82,23 @@ def list_remote_branches(
             sha, ref = line.split("\t", 1)
             branches[ref.removeprefix("refs/heads/")] = sha.strip()
     return branches
+
+
+def detect_moved_base_branch(
+    ws: str | Path,
+    base_branch: str,
+    expected_base_sha: str,
+    *,
+    remote: str = "origin",
+    token: str | None = None,
+    runner: GitRunner | None = None,
+) -> None:
+    """Raise ApprovalError if `base_branch` on `remote` moved since review."""
+    branches = list_remote_branches(ws, remote=remote, token=token, runner=runner)
+    remote_sha = branches.get(base_branch)
+    if remote_sha is None:
+        raise ApprovalError(f"Remote base branch {base_branch!r} no longer exists")
+    if remote_sha != expected_base_sha:
+        raise ApprovalError(
+            f"Base branch {base_branch!r} moved from {expected_base_sha} to {remote_sha}"
+        )
