@@ -101,3 +101,10 @@ def test_token_manager_isolates_installations_and_raises_on_auth_error() -> None
     assert manager.get_token(20) == "ghs_inst_20"
     with pytest.raises(GitHubAuthError):
         manager.get_token(99)
+
+
+def test_token_manager_context_manager_closes_owned_client() -> None:
+    settings = Settings(_env_file=None, github_app_id="1", github_app_private_key="k")
+    with GitHubTokenManager(settings) as manager:
+        assert manager._client.is_closed is False
+    assert manager._client.is_closed is True

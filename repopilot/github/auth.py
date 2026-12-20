@@ -66,6 +66,17 @@ class GitHubTokenManager:
         )
         self._cache: dict[int, InstallationToken] = {}
 
+    def close(self) -> None:
+        """Close the underlying HTTP client if owned by this manager."""
+        if self._owns_client:
+            self._client.close()
+
+    def __enter__(self) -> "GitHubTokenManager":
+        return self
+
+    def __exit__(self, *_args: object) -> None:
+        self.close()
+
     def fetch_installation_token(self, installation_id: int) -> InstallationToken:
         """Exchange an App JWT for a fresh installation access token."""
         app_id, pem = self._settings.require_github_app_credentials()

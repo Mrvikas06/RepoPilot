@@ -83,10 +83,22 @@ class GitHubClient:
     ) -> None:
         self._settings = settings
         self._tokens = token_manager
+        self._owns_client = http_client is None
         self._client = http_client or httpx.Client(
             base_url=settings.github_api_base_url,
             timeout=20.0,
         )
+
+    def close(self) -> None:
+        """Close the underlying HTTP client if owned by this client."""
+        if self._owns_client:
+            self._client.close()
+
+    def __enter__(self) -> "GitHubClient":
+        return self
+
+    def __exit__(self, *_args: object) -> None:
+        self.close()
 
     def _request(
         self,
