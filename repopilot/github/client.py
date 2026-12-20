@@ -27,6 +27,19 @@ class GitHubRepository(BaseModel):
     permissions: dict[str, bool] = Field(default_factory=dict)
 
 
+class PullRequestInfo(BaseModel):
+    """Metadata for a GitHub Pull Request."""
+
+    number: int
+    html_url: str
+    state: str
+    title: str
+    merged: bool = False
+    mergeable_state: str | None = None
+    head_ref: str = ""
+    base_ref: str = ""
+
+
 class GitHubClient:
     """Typed GitHub REST API client backed by installation access tokens."""
 
@@ -95,3 +108,31 @@ class GitHubClient:
         if require_push and not target.permissions.get("push", False):
             raise RepositoryAccessError(f"Missing push permission for {full_name}")
         return target
+
+    def create_pull_request(
+        self,
+        installation_id: int,
+        full_name: str,
+        *,
+        title: str,
+        body: str,
+        head: str,
+        base: str,
+    ) -> PullRequestInfo:
+        """Open a Pull Request on `full_name` from `head` into `base`."""
+        data = self._request(
+            "POST",
+            f"/repos/{full_name}/pulls",
+            installation_id=installation_id,
+            json_body={"title": title, "body": body, "head": head, "base": base},
+        )
+        return PullRequestInfo(
+            number=int(data["number"]),
+            html_url=str(data["html_url"]),
+            state=str(data["state"]),
+            title=str(data["title"]),
+            merged=bool(data.get("merged", False)),
+            mergeable_state=data.get("mergeable_state"),
+            head_ref=str((data.get("head") or {}).get("ref", head)),
+            base_ref=str((data.get("base") or {}).get("ref", base)),
+        )

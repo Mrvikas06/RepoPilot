@@ -81,3 +81,37 @@ def test_check_repository_access_blocks_missing_or_readonly_repo() -> None:
         gh.check_repository_access(42, "Mrvikas06/ReadOnly", require_push=True)
     with pytest.raises(RepositoryAccessError, match="not accessible"):
         gh.check_repository_access(42, "Mrvikas06/Missing")
+
+
+def test_create_pull_request_posts_payload_and_returns_info() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/access_tokens"):
+            return httpx.Response(
+                201, json={"token": "ghs_1", "expires_at": "2030-01-01T00:00:00Z"}
+            )
+        assert request.method == "POST"
+        assert request.url.path == "/repos/Mrvikas06/RepoPilot/pulls"
+        return httpx.Response(
+            201,
+            json={
+                "number": 7,
+                "html_url": "https://github.com/Mrvikas06/RepoPilot/pull/7",
+                "state": "open",
+                "title": "Fix addition bug",
+                "head": {"ref": "repopilot/run-1"},
+                "base": {"ref": "main"},
+            },
+        )
+
+    gh = _make_client(handler)
+    pr = gh.create_pull_request(
+        42,
+        "Mrvikas06/RepoPilot",
+        title="Fix addition bug",
+        body="Summary",
+        head="repopilot/run-1",
+        base="main",
+    )
+    assert pr.number == 7
+    assert pr.html_url.endswith("/pull/7")
+    assert pr.head_ref == "repopilot/run-1"
