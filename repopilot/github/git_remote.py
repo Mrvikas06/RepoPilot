@@ -1,0 +1,54 @@
+"""Remote Git operations without persisting credentials on disk."""
+
+import base64
+import os
+import subprocess
+from collections.abc import Callable
+from pathlib import Path
+from urllib.parse import urlparse
+
+from repopilot.errors import RepositoryAccessError
+
+GitRunner = Callable[
+    [list[str], dict[str, str], float],
+    subprocess.CompletedProcess[str],
+]
+
+
+def _default_git_runner(
+    cmd: list[str], env: dict[str, str], timeout: float
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=timeout, env=env)
+
+
+def _git_auth_header(token: str) -> str:
+    encoded = base64.b64encode(f"x-access-token:{token}".encode("ascii")).decode("ascii")
+    return f"AUTHORIZATION: basic {encoded}"
+
+
+def clone_without_persisting_tokens(
+    clone_url: str,
+    dest: str | Path,
+    *,
+    token: str | None = None,
+    timeout: int = 120,
+    runner: GitRunner | None = None,
+) -> Path:
+    """Clone `clone_url` into `dest` without embedding credentials in `.git/config`."""
+    parsed = urlparse(clone_url)
+    if parsed.username or parsed.password:
+        raise RepositoryAccessError("Clone URL must not contain embedded credentials")
+
+    cmd = ["git", "-c", "core.hooksPath=/dev/null"]
+    if token:
+        cmd.extend(["-c", f"http.extraheader={_git_auth_header(token)}"])
+    cmd.extend(["clone", "--", clone_url, str(dest)])
+
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    exec_fn = runner or _default_git_runner
+    try:
+        exec_fn(cmd, env, float(timeout))
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError) as exc:
+        detail = exc.stderr.strip() if isinstance(exc, subprocess.CalledProcessError) else str(exc)
+        raise RepositoryAccessError(f"Git clone failed: {detail}") from exc
+    return Path(dest)

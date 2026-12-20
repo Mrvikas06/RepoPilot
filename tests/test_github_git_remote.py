@@ -1,0 +1,40 @@
+"""Tests for tokenless cloning, remote branch inspection, and safe pushing."""
+
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from repopilot.errors import RepositoryAccessError
+from repopilot.github.git_remote import clone_without_persisting_tokens
+
+
+def test_clone_without_persisting_tokens_uses_transient_header_and_blocks_url_creds(
+    tmp_path: Path,
+) -> None:
+    seen: list[tuple[list[str], dict[str, str]]] = []
+
+    def fake_runner(
+        cmd: list[str], env: dict[str, str], _timeout: float
+    ) -> subprocess.CompletedProcess[str]:
+        seen.append((cmd, env))
+        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+    dest = tmp_path / "clone"
+    clone_without_persisting_tokens(
+        "https://github.com/Mrvikas06/RepoPilot.git",
+        dest,
+        token="ghs_secret_tok",
+        runner=fake_runner,
+    )
+    cmd, env = seen[0]
+    assert env["GIT_TERMINAL_PROMPT"] == "0"
+    assert any("http.extraheader=AUTHORIZATION: basic " in arg for arg in cmd)
+    assert cmd[-2:] == ["https://github.com/Mrvikas06/RepoPilot.git", str(dest)]
+
+    with pytest.raises(RepositoryAccessError, match="embedded credentials"):
+        clone_without_persisting_tokens(
+            "https://x-access-token:ghs_tok@github.com/a/b.git",
+            dest,
+            runner=fake_runner,
+        )
