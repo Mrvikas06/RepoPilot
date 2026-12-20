@@ -73,6 +73,14 @@ Available endpoints:
 - `GET /health` — Service liveness check.
 - `GET /health/db` — PostgreSQL connectivity check.
 
+### GitHub App Configuration
+
+To open Pull Requests on authorized repositories, configure a GitHub App with:
+
+- **Repository permissions**: `Contents: Read & write`, `Pull requests: Read & write`, `Checks: Read-only`, `Metadata: Read-only`.
+- **Webhook events**: `pull_request`, `check_suite`, `installation`.
+- **Environment variables**: `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` (PEM), `GITHUB_WEBHOOK_SECRET`, and `GITHUB_API_BASE_URL` (defaults to `https://api.github.com`).
+
 ### Linting, Type Checking, and Tests
 
 ```bash
