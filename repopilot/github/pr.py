@@ -1,9 +1,16 @@
 """Pull Request title and body formatting from approved review packages."""
 
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
 from repopilot.approval.package import ReviewPackage
+from repopilot.github.client import GitHubClient, PullRequestInfo
+from repopilot.github.git_remote import (
+    GitRunner,
+    detect_moved_base_branch,
+    push_approved_branch,
+)
 
 
 def format_pull_request_description(
@@ -42,3 +49,47 @@ def format_pull_request_description(
     lines.append(f"- Base Commit: `{pkg.base}`")
     lines.append(f"- Approved Tree: `{pkg.tree}`")
     return "\n".join(lines)
+
+
+def publish_approved_pull_request(
+    ws: str | Path,
+    package: ReviewPackage | Mapping[str, Any],
+    *,
+    installation_id: int,
+    full_name: str,
+    gh_client: GitHubClient,
+    token: str,
+    title: str | None = None,
+    summary: str = "",
+    git_runner: GitRunner | None = None,
+) -> PullRequestInfo:
+    """Verify remote base, push the approved feature branch, and open a Pull Request."""
+    pkg = package if isinstance(package, ReviewPackage) else ReviewPackage.model_validate(package)
+    repo_info = gh_client.check_repository_access(installation_id, full_name, require_push=True)
+    default_branch = repo_info.default_branch
+    branch = f"repopilot/{pkg.run_id}"
+
+    detect_moved_base_branch(
+        ws,
+        default_branch,
+        pkg.base,
+        token=token,
+        runner=git_runner,
+    )
+    push_approved_branch(
+        ws,
+        branch,
+        default_branch=default_branch,
+        token=token,
+        runner=git_runner,
+    )
+    pr_title = title or (pkg.commits[0].message if pkg.commits else f"RepoPilot fix {pkg.run_id}")
+    body = format_pull_request_description(pkg, summary=summary)
+    return gh_client.create_pull_request(
+        installation_id,
+        full_name,
+        title=pr_title,
+        body=body,
+        head=branch,
+        base=default_branch,
+    )
