@@ -135,14 +135,22 @@ class GitHubClient:
         return resp.json()
 
     def list_installation_repositories(self, installation_id: int) -> list[GitHubRepository]:
-        """Return repositories accessible to `installation_id`."""
-        data = self._request(
-            "GET",
-            "/installation/repositories",
-            installation_id=installation_id,
-        )
-        repos = data.get("repositories", [])
-        return [GitHubRepository.model_validate(item) for item in repos]
+        """Return all repositories accessible to `installation_id` across pages."""
+        collected: list[GitHubRepository] = []
+        page = 1
+        while True:
+            data = self._request(
+                "GET",
+                f"/installation/repositories?per_page=100&page={page}",
+                installation_id=installation_id,
+            )
+            batch = [GitHubRepository.model_validate(item) for item in data.get("repositories", [])]
+            collected.extend(batch)
+            total_count = int(data.get("total_count", len(collected)))
+            if len(batch) < 100 or len(collected) >= total_count:
+                break
+            page += 1
+        return collected
 
     def check_repository_access(
         self,

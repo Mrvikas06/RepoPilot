@@ -192,3 +192,23 @@ def test_github_client_raises_rate_limit_error_with_retry_after() -> None:
         gh.list_installation_repositories(42)
     assert exc_info.value.status_code == 429
     assert exc_info.value.retry_after_seconds == 45.0
+
+
+def test_list_installation_repositories_paginates_all_pages() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/access_tokens"):
+            return httpx.Response(
+                201, json={"token": "ghs_1", "expires_at": "2030-01-01T00:00:00Z"}
+            )
+        page = request.url.params.get("page", "1")
+        if page == "1":
+            repos = [{"id": i, "full_name": f"org/repo-{i}"} for i in range(100)]
+            return httpx.Response(200, json={"total_count": 101, "repositories": repos})
+        return httpx.Response(
+            200, json={"total_count": 101, "repositories": [{"id": 100, "full_name": "org/last"}]}
+        )
+
+    gh = _make_client(handler)
+    repos = gh.list_installation_repositories(42)
+    assert len(repos) == 101
+    assert repos[-1].full_name == "org/last"
