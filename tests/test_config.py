@@ -1,6 +1,9 @@
 """Tests for application settings loading."""
 
+import pytest
+
 from repopilot.config import Settings, get_settings
+from repopilot.errors import ConfigurationError
 
 
 def test_settings_defaults(monkeypatch):
@@ -36,3 +39,18 @@ def test_model_for_uses_agent_override_or_default() -> None:
     assert settings.model_for("auditor") == "gpt-4.1"
     assert settings.model_timeout_seconds == 60.0
     assert settings.model_max_retries == 2
+
+
+def test_github_app_credentials_require_id_and_private_key() -> None:
+    missing = Settings(_env_file=None)
+    with pytest.raises(ConfigurationError):
+        missing.require_github_app_credentials()
+
+    configured = Settings(
+        _env_file=None,
+        github_app_id="12345",
+        github_app_private_key="line1\\nline2",
+    )
+    app_id, pem = configured.require_github_app_credentials()
+    assert app_id == "12345"
+    assert pem == "line1\nline2"

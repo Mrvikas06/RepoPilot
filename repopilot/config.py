@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from repopilot.errors import ConfigurationError
+
 
 class Settings(BaseSettings):
     """Runtime configuration for the RepoPilot API and worker."""
@@ -28,6 +30,10 @@ class Settings(BaseSettings):
     repopilot_reviewer_model: str | None = None
     model_timeout_seconds: float = 60.0
     model_max_retries: int = 2
+    github_app_id: str | None = None
+    github_app_private_key: str | None = None
+    github_webhook_secret: str | None = None
+    github_api_base_url: str = "https://api.github.com"
     api_host: str = "0.0.0.0"
     api_port: int = 8000
 
@@ -35,6 +41,12 @@ class Settings(BaseSettings):
         """Return the configured model name for `agent_name`, falling back to default."""
         override = getattr(self, f"repopilot_{agent_name.lower()}_model", None)
         return str(override) if override else self.repopilot_model
+
+    def require_github_app_credentials(self) -> tuple[str, str]:
+        """Return `(app_id, private_key_pem)` or raise ConfigurationError if unset."""
+        if not self.github_app_id or not self.github_app_private_key:
+            raise ConfigurationError("GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY are required")
+        return self.github_app_id, self.github_app_private_key.replace("\\n", "\n")
 
 
 @lru_cache
