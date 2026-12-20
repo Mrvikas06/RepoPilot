@@ -102,3 +102,27 @@ def detect_moved_base_branch(
         raise ApprovalError(
             f"Base branch {base_branch!r} moved from {expected_base_sha} to {remote_sha}"
         )
+
+
+def push_approved_branch(
+    ws: str | Path,
+    branch: str,
+    *,
+    remote: str = "origin",
+    token: str | None = None,
+    timeout: int = 60,
+    runner: GitRunner | None = None,
+) -> None:
+    """Push an approved feature branch to `remote` without force-pushing."""
+    cmd = ["git", "-c", "core.hooksPath=/dev/null", "-C", str(ws)]
+    if token:
+        cmd.extend(["-c", f"http.extraheader={_git_auth_header(token)}"])
+    cmd.extend(["push", remote, branch])
+
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    exec_fn = runner or _default_git_runner
+    try:
+        exec_fn(cmd, env, float(timeout))
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError) as exc:
+        detail = exc.stderr.strip() if isinstance(exc, subprocess.CalledProcessError) else str(exc)
+        raise RepositoryAccessError(f"Git push failed: {detail}") from exc

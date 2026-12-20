@@ -10,6 +10,7 @@ from repopilot.github.git_remote import (
     clone_without_persisting_tokens,
     detect_moved_base_branch,
     list_remote_branches,
+    push_approved_branch,
 )
 
 
@@ -71,3 +72,18 @@ def test_detect_moved_base_branch_raises_when_remote_sha_changes(tmp_path: Path)
         detect_moved_base_branch(tmp_path, "main", "a" * 40, runner=fake_runner)
     with pytest.raises(ApprovalError, match="no longer exists"):
         detect_moved_base_branch(tmp_path, "develop", "a" * 40, runner=fake_runner)
+
+
+def test_push_approved_branch_pushes_feature_branch_without_force(tmp_path: Path) -> None:
+    seen: list[list[str]] = []
+
+    def fake_runner(
+        cmd: list[str], _env: dict[str, str], _timeout: float
+    ) -> subprocess.CompletedProcess[str]:
+        seen.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+    push_approved_branch(tmp_path, "repopilot/run-1", token="ghs_tok", runner=fake_runner)
+    assert seen[0][-3:] == ["push", "origin", "repopilot/run-1"]
+    assert "--force" not in seen[0]
+    assert "-f" not in seen[0]
