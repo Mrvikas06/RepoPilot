@@ -40,6 +40,16 @@ class PullRequestInfo(BaseModel):
     base_ref: str = ""
 
 
+class CheckRunSummary(BaseModel):
+    """Summary of a remote GitHub Actions / check-run result."""
+
+    id: int
+    name: str
+    status: str
+    conclusion: str | None = None
+    html_url: str = ""
+
+
 class GitHubClient:
     """Typed GitHub REST API client backed by installation access tokens."""
 
@@ -159,3 +169,18 @@ class GitHubClient:
             head_ref=str((data.get("head") or {}).get("ref", "")),
             base_ref=str((data.get("base") or {}).get("ref", "")),
         )
+
+    def list_check_runs(
+        self,
+        installation_id: int,
+        full_name: str,
+        ref: str,
+    ) -> list[CheckRunSummary]:
+        """Return check runs reported for commit or branch `ref`."""
+        data = self._request(
+            "GET",
+            f"/repos/{full_name}/commits/{ref}/check-runs",
+            installation_id=installation_id,
+        )
+        runs = data.get("check_runs", [])
+        return [CheckRunSummary.model_validate(item) for item in runs]

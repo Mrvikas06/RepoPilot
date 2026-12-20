@@ -144,3 +144,32 @@ def test_get_pull_request_status_reads_merged_and_state() -> None:
     assert status.state == "closed"
     assert status.merged is True
     assert status.mergeable_state == "clean"
+
+
+def test_list_check_runs_returns_remote_ci_outcomes() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/access_tokens"):
+            return httpx.Response(
+                201, json={"token": "ghs_1", "expires_at": "2030-01-01T00:00:00Z"}
+            )
+        assert request.url.path == "/repos/Mrvikas06/RepoPilot/commits/repopilot/run-1/check-runs"
+        return httpx.Response(
+            200,
+            json={
+                "check_runs": [
+                    {
+                        "id": 99,
+                        "name": "CI / test",
+                        "status": "completed",
+                        "conclusion": "success",
+                        "html_url": "https://github.com/Mrvikas06/RepoPilot/runs/99",
+                    }
+                ]
+            },
+        )
+
+    gh = _make_client(handler)
+    runs = gh.list_check_runs(42, "Mrvikas06/RepoPilot", "repopilot/run-1")
+    assert len(runs) == 1
+    assert runs[0].name == "CI / test"
+    assert runs[0].conclusion == "success"
