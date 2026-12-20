@@ -115,3 +115,32 @@ def test_create_pull_request_posts_payload_and_returns_info() -> None:
     assert pr.number == 7
     assert pr.html_url.endswith("/pull/7")
     assert pr.head_ref == "repopilot/run-1"
+
+
+def test_get_pull_request_status_reads_merged_and_state() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/access_tokens"):
+            return httpx.Response(
+                201, json={"token": "ghs_1", "expires_at": "2030-01-01T00:00:00Z"}
+            )
+        assert request.method == "GET"
+        assert request.url.path == "/repos/Mrvikas06/RepoPilot/pulls/7"
+        return httpx.Response(
+            200,
+            json={
+                "number": 7,
+                "html_url": "https://github.com/Mrvikas06/RepoPilot/pull/7",
+                "state": "closed",
+                "title": "Fix addition bug",
+                "merged": True,
+                "mergeable_state": "clean",
+                "head": {"ref": "repopilot/run-1"},
+                "base": {"ref": "main"},
+            },
+        )
+
+    gh = _make_client(handler)
+    status = gh.get_pull_request_status(42, "Mrvikas06/RepoPilot", 7)
+    assert status.state == "closed"
+    assert status.merged is True
+    assert status.mergeable_state == "clean"

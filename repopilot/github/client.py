@@ -136,3 +136,26 @@ class GitHubClient:
             head_ref=str((data.get("head") or {}).get("ref", head)),
             base_ref=str((data.get("base") or {}).get("ref", base)),
         )
+
+    def get_pull_request_status(
+        self,
+        installation_id: int,
+        full_name: str,
+        pr_number: int,
+    ) -> PullRequestInfo:
+        """Fetch current open/merged/mergeable status for an existing Pull Request."""
+        data = self._request(
+            "GET",
+            f"/repos/{full_name}/pulls/{pr_number}",
+            installation_id=installation_id,
+        )
+        return PullRequestInfo(
+            number=int(data["number"]),
+            html_url=str(data["html_url"]),
+            state=str(data["state"]),
+            title=str(data["title"]),
+            merged=bool(data.get("merged", False)),
+            mergeable_state=data.get("mergeable_state"),
+            head_ref=str((data.get("head") or {}).get("ref", "")),
+            base_ref=str((data.get("base") or {}).get("ref", "")),
+        )
