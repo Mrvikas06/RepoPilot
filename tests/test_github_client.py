@@ -1,10 +1,12 @@
 """Tests for the GitHub REST API client."""
 
 import httpx
+import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from repopilot.config import Settings
+from repopilot.errors import RepositoryAccessError
 from repopilot.github.auth import GitHubTokenManager
 from repopilot.github.client import GitHubClient
 
@@ -53,3 +55,29 @@ def test_list_installation_repositories_parses_repos() -> None:
     assert len(repos) == 1
     assert repos[0].full_name == "Mrvikas06/RepoPilot"
     assert repos[0].permissions["push"] is True
+
+
+def test_check_repository_access_blocks_missing_or_readonly_repo() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/access_tokens"):
+            return httpx.Response(
+                201, json={"token": "ghs_1", "expires_at": "2030-01-01T00:00:00Z"}
+            )
+        return httpx.Response(
+            200,
+            json={
+                "repositories": [
+                    {
+                        "id": 1,
+                        "full_name": "Mrvikas06/ReadOnly",
+                        "permissions": {"pull": True, "push": False},
+                    }
+                ]
+            },
+        )
+
+    gh = _make_client(handler)
+    with pytest.raises(RepositoryAccessError, match="push permission"):
+        gh.check_repository_access(42, "Mrvikas06/ReadOnly", require_push=True)
+    with pytest.raises(RepositoryAccessError, match="not accessible"):
+        gh.check_repository_access(42, "Mrvikas06/Missing")

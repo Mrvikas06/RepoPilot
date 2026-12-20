@@ -6,7 +6,7 @@ import httpx
 from pydantic import BaseModel, Field
 
 from repopilot.config import Settings
-from repopilot.errors import RepoPilotError
+from repopilot.errors import RepoPilotError, RepositoryAccessError
 from repopilot.github.auth import GitHubTokenManager
 
 
@@ -79,3 +79,19 @@ class GitHubClient:
         )
         repos = data.get("repositories", [])
         return [GitHubRepository.model_validate(item) for item in repos]
+
+    def check_repository_access(
+        self,
+        installation_id: int,
+        full_name: str,
+        *,
+        require_push: bool = True,
+    ) -> GitHubRepository:
+        """Verify `full_name` is installed and has required permissions."""
+        repos = self.list_installation_repositories(installation_id)
+        target = next((r for r in repos if r.full_name.lower() == full_name.lower()), None)
+        if target is None:
+            raise RepositoryAccessError(f"Repository {full_name} is not accessible to installation")
+        if require_push and not target.permissions.get("push", False):
+            raise RepositoryAccessError(f"Missing push permission for {full_name}")
+        return target
