@@ -12,6 +12,7 @@ import { FindingsReport } from "@/components/FindingsReport";
 import { ChangedFileTree } from "@/components/ChangedFileTree";
 import { SplitDiffView } from "@/components/SplitDiffView";
 import { GateResultsPanel } from "@/components/GateResultsPanel";
+import { ReviewerPanel } from "@/components/ReviewerPanel";
 
 export default function RunDetailPage() {
   const params = useParams<{ id: string }>();
@@ -162,10 +163,13 @@ export default function RunDetailPage() {
             <SplitDiffView file={activeFile} />
           </div>
 
-          <GateResultsPanel
-            baseline={review.report.baseline}
-            results={review.report.results}
-          />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <GateResultsPanel
+              baseline={review.report.baseline}
+              results={review.report.results}
+            />
+            <ReviewerPanel review={review.report.review} />
+          </div>
         </>
       )}
     </div>
