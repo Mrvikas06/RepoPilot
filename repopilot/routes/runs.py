@@ -1,6 +1,7 @@
 """Execution run management, review, and approval HTTP routes."""
 
 import json
+import uuid
 from collections.abc import Iterator
 from typing import Annotated, Any
 
@@ -10,10 +11,17 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from repopilot.approval.gate import validate_approval_decision
 from repopilot.auth import get_current_user, get_owned_repository, get_owned_run
 from repopilot.db import get_db_session
 from repopilot.errors import ApprovalError
-from repopilot.models.entities import AuditEventRecord, ExecutionRun, FindingRecord, User
+from repopilot.models.entities import (
+    ApprovalRecord,
+    AuditEventRecord,
+    ExecutionRun,
+    FindingRecord,
+    User,
+)
 
 router = APIRouter(prefix="/runs", tags=["runs"])
 
@@ -25,6 +33,16 @@ class CreateRunRequest(BaseModel):
     checks: dict[str, str] = Field(default_factory=dict)
     workspace: str = ""
     image: str = ""
+
+
+class ApproveRunRequest(BaseModel):
+    """Payload to approve an exact reviewed diff, plan, and report."""
+
+    base: str
+    tree: str
+    plan_hash: str
+    report_hash: str
+    request_id: str = ""
 
 
 def _serialize_run(run: ExecutionRun) -> dict[str, Any]:
@@ -160,3 +178,64 @@ def get_run_review(
     if not run.package_json:
         raise ApprovalError("Review package is not ready for this run")
     return dict(json.loads(run.package_json))
+
+
+@router.post("/{run_id}/approve")
+def approve_run(
+    run_id: str,
+    body: ApproveRunRequest,
+    request: Request,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_db_session)],
+) -> dict[str, Any]:
+    """Approve an awaiting run if all reviewed hashes and expiry match."""
+    run = get_owned_run(session, run_id, user)
+    if not run.package_json:
+        raise ApprovalError("Review package is not ready for approval")
+    package = dict(json.loads(run.package_json))
+    decision: dict[str, Any] = {
+        "action": "approve",
+        "user": user.username,
+        "run_id": run.id,
+        "repo": package.get("repo", ""),
+        "base": body.base,
+        "tree": body.tree,
+        "plan_hash": body.plan_hash,
+        "report_hash": body.report_hash,
+        "request_id": body.request_id,
+    }
+    validate_approval_decision(decision, package)
+
+    req_id = body.request_id.strip() or uuid.uuid4().hex
+    session.add(
+        ApprovalRecord(
+            run_id=run.id,
+            user_id=user.id,
+            action="approve",
+            request_id=req_id,
+            tree_hash=body.tree,
+            plan_hash=body.plan_hash,
+            report_hash=body.report_hash,
+        )
+    )
+    session.add(
+        AuditEventRecord(
+            run_id=run.id,
+            user_id=user.id,
+            event_type="APPROVED",
+            tree_hash=body.tree,
+            detail=f"Approved by {user.username}",
+        )
+    )
+    run.status = "APPROVED"
+    session.commit()
+
+    resume_handler = getattr(request.app.state, "resume_handler", None)
+    if resume_handler is not None:
+        result = resume_handler(run.id, decision)
+        if isinstance(result, dict) and result.get("status"):
+            run.status = str(result["status"])
+            session.commit()
+
+    session.refresh(run)
+    return _serialize_run(run)

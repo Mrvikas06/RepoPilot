@@ -1,6 +1,7 @@
 """Tests for execution run HTTP routes."""
 
 import json
+import time
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -92,3 +93,48 @@ def test_get_run_review_returns_persisted_package_or_409(tmp_path: Path) -> None
     review_resp = client.get(f"/runs/{run_id}/review", headers=headers)
     assert review_resp.status_code == 200
     assert review_resp.json()["diff"] == "+fixed"
+
+
+def test_approve_run_validates_hashes_and_updates_status(tmp_path: Path) -> None:
+    client, user_id, repo_id = _setup_app(tmp_path)
+    token = create_session_token(user_id, "test-secret")
+    headers = {"Authorization": f"Bearer {token}"}
+    run_id = client.post("/runs", json={"repository_id": repo_id}, headers=headers).json()["id"]
+
+    pkg = {
+        "run_id": run_id,
+        "repo": "alice/demo",
+        "base": "a" * 40,
+        "tree": "b" * 40,
+        "plan_hash": "p" * 64,
+        "report_hash": "r" * 64,
+        "expires": time.time() + 600,
+        "diff": "+fixed",
+    }
+    with create_session_factory(client.app.state.engine)() as session:  # type: ignore[union-attr]
+        run = session.get(ExecutionRun, run_id)
+        assert run is not None
+        run.status = "AWAITING_APPROVAL"
+        run.package_json = json.dumps(pkg)
+        session.commit()
+
+    bad = client.post(
+        f"/runs/{run_id}/approve",
+        json={"base": "a" * 40, "tree": "wrong", "plan_hash": "p" * 64, "report_hash": "r" * 64},
+        headers=headers,
+    )
+    assert bad.status_code == 409
+
+    ok = client.post(
+        f"/runs/{run_id}/approve",
+        json={
+            "base": "a" * 40,
+            "tree": "b" * 40,
+            "plan_hash": "p" * 64,
+            "report_hash": "r" * 64,
+            "request_id": "req-ok-1",
+        },
+        headers=headers,
+    )
+    assert ok.status_code == 200
+    assert ok.json()["status"] == "APPROVED"
