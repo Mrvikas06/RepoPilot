@@ -1,9 +1,11 @@
 """Tests for SQLAlchemy ORM persistence models."""
 
+import pytest
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from repopilot.db import Base, create_db_engine, create_session_factory
-from repopilot.models.entities import ExecutionRun, FindingRecord, Repository, User
+from repopilot.models.entities import ApprovalRecord, ExecutionRun, FindingRecord, Repository, User
 
 
 def _memory_session() -> Session:
@@ -88,3 +90,37 @@ def test_finding_record_persists_with_run() -> None:
         session.commit()
         assert finding.id is not None
         assert finding.confirmed is True
+
+
+def test_approval_record_enforces_unique_run_request_id() -> None:
+    with _memory_session() as session:
+        user = User(github_id=105, username="auser")
+        session.add(user)
+        session.flush()
+        repo = Repository(owner_id=user.id, installation_id=1, full_name="auser/repo")
+        session.add(repo)
+        session.flush()
+        run = ExecutionRun(user_id=user.id, repository_id=repo.id)
+        session.add(run)
+        session.flush()
+
+        rec1 = ApprovalRecord(
+            run_id=run.id,
+            user_id=user.id,
+            action="approve",
+            request_id="req-1",
+            tree_hash="a" * 40,
+        )
+        session.add(rec1)
+        session.commit()
+
+        rec2 = ApprovalRecord(
+            run_id=run.id,
+            user_id=user.id,
+            action="approve",
+            request_id="req-1",
+            tree_hash="a" * 40,
+        )
+        session.add(rec2)
+        with pytest.raises(IntegrityError):
+            session.commit()

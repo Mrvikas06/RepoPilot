@@ -3,7 +3,7 @@
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from repopilot.db import Base
@@ -88,6 +88,28 @@ class FindingRecord(Base):
     path: Mapped[str] = mapped_column(String(500), nullable=False)
     evidence: Mapped[str] = mapped_column(Text, nullable=False)
     confirmed: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, nullable=False
+    )
+
+
+class ApprovalRecord(Base):
+    """Persisted human approval, change-request, or rejection decision."""
+
+    __tablename__ = "approval_records"
+    __table_args__ = (UniqueConstraint("run_id", "request_id", name="uq_approval_run_request"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_id: Mapped[str] = mapped_column(
+        ForeignKey("execution_runs.id"), nullable=False, index=True
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    action: Mapped[str] = mapped_column(String(32), nullable=False)
+    request_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    tree_hash: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    plan_hash: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    report_hash: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    feedback: Mapped[str] = mapped_column(Text, default="", nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
     )
