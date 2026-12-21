@@ -3,7 +3,7 @@
 from sqlalchemy.orm import Session
 
 from repopilot.db import Base, create_db_engine, create_session_factory
-from repopilot.models.entities import Repository, User
+from repopilot.models.entities import ExecutionRun, Repository, User
 
 
 def _memory_session() -> Session:
@@ -42,3 +42,23 @@ def test_repository_model_links_to_owner() -> None:
 
         assert repo.owner_id == user.id
         assert repo.full_name == "owner1/demo"
+
+
+def test_execution_run_model_defaults_and_relationships() -> None:
+    with _memory_session() as session:
+        user = User(github_id=103, username="runner1")
+        session.add(user)
+        session.flush()
+        repo = Repository(owner_id=user.id, installation_id=1, full_name="runner1/app")
+        session.add(repo)
+        session.flush()
+
+        run = ExecutionRun(user_id=user.id, repository_id=repo.id)
+        session.add(run)
+        session.commit()
+        session.refresh(run)
+
+        assert len(run.id) == 32
+        assert run.status == "QUEUED"
+        assert run.user.username == "runner1"
+        assert run.repository.full_name == "runner1/app"

@@ -1,8 +1,9 @@
 """Database entity models for users, repositories, runs, findings, approvals, and audits."""
 
+import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from repopilot.db import Base
@@ -41,3 +42,33 @@ class Repository(Base):
     )
 
     owner: Mapped[User] = relationship()
+
+
+class ExecutionRun(Base):
+    """Persisted pipeline execution run and its current lifecycle state."""
+
+    __tablename__ = "execution_runs"
+
+    id: Mapped[str] = mapped_column(
+        String(64), primary_key=True, default=lambda: uuid.uuid4().hex
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    repository_id: Mapped[int] = mapped_column(
+        ForeignKey("repositories.id"), nullable=False, index=True
+    )
+    status: Mapped[str] = mapped_column(String(40), default="QUEUED", nullable=False, index=True)
+    base_commit: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    branch_name: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+    pr_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    pr_url: Mapped[str] = mapped_column(String(500), default="", nullable=False)
+    error_message: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    package_json: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
+    )
+
+    user: Mapped[User] = relationship()
+    repository: Mapped[Repository] = relationship()
