@@ -14,6 +14,11 @@ import { SplitDiffView } from "@/components/SplitDiffView";
 import { GateResultsPanel } from "@/components/GateResultsPanel";
 import { ReviewerPanel } from "@/components/ReviewerPanel";
 import { CommitPlanPreview } from "@/components/CommitPlanPreview";
+import {
+  ApprovalActions,
+  type ApprovePayload,
+  type RejectPayload,
+} from "@/components/ApprovalActions";
 
 export default function RunDetailPage() {
   const params = useParams<{ id: string }>();
@@ -24,6 +29,8 @@ export default function RunDetailPage() {
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [showChangesForm, setShowChangesForm] = useState(false);
 
   const parsedFiles = useMemo(
     () => (review ? parseUnifiedDiff(review.diff) : []),
@@ -76,6 +83,32 @@ export default function RunDetailPage() {
     },
     [loadRun],
   );
+
+  const handleApprove = async (payload: ApprovePayload) => {
+    if (!run) return;
+    setSubmitting(true);
+    try {
+      await apiClient.approveRun(run.id, payload);
+      await loadRun();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to approve run");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleReject = async (payload: RejectPayload) => {
+    if (!run) return;
+    setSubmitting(true);
+    try {
+      await apiClient.rejectRun(run.id, payload);
+      await loadRun();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to reject run");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   if (loading) {
     const activeFile = useMemo(
@@ -176,6 +209,16 @@ export default function RunDetailPage() {
             commits={review.commits}
             treeHash={review.tree}
             planHash={review.plan_hash}
+          />
+
+          <ApprovalActions
+            review={review}
+            disabled={run.status !== "awaiting_approval"}
+            submitting={submitting}
+            showChangesForm={showChangesForm}
+            onApprove={handleApprove}
+            onToggleChanges={() => setShowChangesForm((prev) => !prev)}
+            onReject={handleReject}
           />
         </>
       )}
