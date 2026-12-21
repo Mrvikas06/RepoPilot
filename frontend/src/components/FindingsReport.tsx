@@ -1,4 +1,5 @@
 import type { FindingItem } from "@/lib/types";
+import { EmptyState } from "@/components/EmptyState";
 
 interface FindingsReportProps {
   findings: FindingItem[];
@@ -25,9 +26,10 @@ export function FindingsReport({ findings }: FindingsReportProps) {
       </div>
 
       {findings.length === 0 ? (
-        <p className="text-sm text-[var(--text-muted)]">
-          No findings recorded yet.
-        </p>
+        <EmptyState
+          title="No findings recorded yet"
+          description="Analysis findings will appear here once the Analyst and Auditor complete."
+        />
       ) : (
         <ul className="space-y-3">
           {findings.map((finding) => (

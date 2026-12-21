@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { RunList } from "@/components/RunList";
+import { EmptyState } from "@/components/EmptyState";
 import { apiClient, ApiError } from "@/lib/api";
 import type { RunSummary } from "@/lib/types";
 
@@ -58,9 +59,12 @@ export default function DashboardPage() {
         </div>
       )}
       {!loading && !error && runs.length === 0 && (
-        <div className="panel p-8 text-center text-sm text-slate-400">
-          No runs yet. Pick a repository to start your first RepoPilot run.
-        </div>
+        <EmptyState
+          title="No runs yet"
+          description="Pick an authorized repository to start your first RepoPilot run."
+          actionHref="/repos"
+          actionLabel="Pick Repository"
+        />
       )}
       {!loading && runs.length > 0 && <RunList runs={runs} />}
     </div>

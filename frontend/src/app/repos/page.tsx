@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { NewRunForm } from "@/components/NewRunForm";
+import { EmptyState } from "@/components/EmptyState";
 import { apiClient, ApiError } from "@/lib/api";
 import type { RepositoryItem } from "@/lib/types";
 
@@ -54,9 +55,10 @@ export default function RepositoriesPage() {
       )}
 
       {!loading && !error && repos.length === 0 && (
-        <div className="panel p-8 text-center text-sm text-slate-400">
-          No repositories installed yet. Install the RepoPilot GitHub App on a repository.
-        </div>
+        <EmptyState
+          title="No repositories installed yet"
+          description="Install the RepoPilot GitHub App on a repository to begin."
+        />
       )}
 
       {!loading && repos.length > 0 && (

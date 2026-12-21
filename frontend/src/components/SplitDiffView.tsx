@@ -1,4 +1,5 @@
 import type { ParsedFileDiff } from "@/lib/diff";
+import { EmptyState } from "@/components/EmptyState";
 
 interface SplitDiffViewProps {
   file: ParsedFileDiff | null;
@@ -7,9 +8,10 @@ interface SplitDiffViewProps {
 export function SplitDiffView({ file }: SplitDiffViewProps) {
   if (!file) {
     return (
-      <section className="panel p-6 text-sm text-[var(--text-muted)]">
-        Select a changed file to inspect the split diff.
-      </section>
+      <EmptyState
+        title="No file selected"
+        description="Select a changed file from the tree to inspect the split diff."
+      />
     );
   }
 
