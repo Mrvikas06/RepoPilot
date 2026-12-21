@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from repopilot.auth import SESSION_COOKIE_NAME, create_session_token
+from repopilot.auth import SESSION_COOKIE_NAME, create_session_token, get_current_user
 from repopilot.db import get_db_session
 from repopilot.errors import ConfigurationError, UnauthorizedError
 from repopilot.models.entities import User
@@ -98,3 +98,23 @@ def github_callback(
         "user": {"id": user.id, "github_id": user.github_id, "username": user.username},
         "token": token,
     }
+
+
+@router.get("/me")
+def current_user_profile(
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict[str, Any]:
+    """Return the currently authenticated user's profile."""
+    return {
+        "id": user.id,
+        "github_id": user.github_id,
+        "username": user.username,
+        "avatar_url": user.avatar_url,
+    }
+
+
+@router.post("/logout")
+def logout(response: Response) -> dict[str, str]:
+    """Clear the session cookie."""
+    response.delete_cookie(SESSION_COOKIE_NAME)
+    return {"status": "logged_out"}

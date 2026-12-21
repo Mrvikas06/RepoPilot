@@ -5,8 +5,14 @@ import hashlib
 import hmac
 import json
 import time
+from typing import Annotated
 
+from fastapi import Depends, Request
+from sqlalchemy.orm import Session
+
+from repopilot.db import get_db_session
 from repopilot.errors import UnauthorizedError
+from repopilot.models.entities import User
 
 SESSION_COOKIE_NAME = "repopilot_session"
 
@@ -49,3 +55,23 @@ def verify_session_token(
     if current > float(payload.get("exp", 0)):
         raise UnauthorizedError("Session expired")
     return int(payload["uid"])
+
+
+def get_current_user(
+    request: Request,
+    session: Annotated[Session, Depends(get_db_session)],
+) -> User:
+    """Resolve and return the authenticated User from cookie or Bearer header."""
+    token = request.cookies.get(SESSION_COOKIE_NAME)
+    if not token:
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Bearer "):
+            token = auth_header.removeprefix("Bearer ").strip()
+    if not token:
+        raise UnauthorizedError("Authentication required")
+
+    user_id = verify_session_token(token, request.app.state.settings.session_secret)
+    user = session.get(User, user_id)
+    if user is None:
+        raise UnauthorizedError("Authenticated user no longer exists")
+    return user

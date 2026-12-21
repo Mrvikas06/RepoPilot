@@ -40,3 +40,19 @@ def test_github_login_and_callback_creates_user_and_session(tmp_path: Path) -> N
     body = cb_resp.json()
     assert body["user"]["username"] == "user_abc"
     assert "repopilot_session" in cb_resp.cookies
+
+
+def test_protected_me_route_requires_valid_session(tmp_path: Path) -> None:
+    client = _test_client(tmp_path)
+    assert client.get("/auth/me").status_code == 401
+    assert client.get("/auth/me", headers={"Authorization": "Bearer bad.token"}).status_code == 401
+
+    cb_resp = client.get("/auth/github/callback", params={"code": "alice"})
+    token = cb_resp.json()["token"]
+
+    me_resp = client.get("/auth/me")
+    assert me_resp.status_code == 200
+    assert me_resp.json()["username"] == "user_alice"
+
+    bearer_resp = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert bearer_resp.status_code == 200
