@@ -74,6 +74,25 @@ def _serialize_run(run: ExecutionRun) -> dict[str, Any]:
     }
 
 
+def _resolve_request_id(request: Request, explicit: str) -> str:
+    return explicit.strip() or request.headers.get("Idempotency-Key", "").strip()
+
+
+def _find_existing_approval(
+    session: Session,
+    run_id: str,
+    request_id: str,
+) -> ApprovalRecord | None:
+    if not request_id:
+        return None
+    return session.scalars(
+        select(ApprovalRecord).where(
+            ApprovalRecord.run_id == run_id,
+            ApprovalRecord.request_id == request_id,
+        )
+    ).first()
+
+
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_run(
     body: CreateRunRequest,
@@ -204,6 +223,10 @@ def approve_run(
 ) -> dict[str, Any]:
     """Approve an awaiting run if all reviewed hashes and expiry match."""
     run = get_owned_run(session, run_id, user)
+    client_req_id = _resolve_request_id(request, body.request_id)
+    if _find_existing_approval(session, run.id, client_req_id) is not None:
+        return {**_serialize_run(run), "idempotent_replay": True}
+
     if not run.package_json:
         raise ApprovalError("Review package is not ready for approval")
     package = dict(json.loads(run.package_json))
@@ -216,11 +239,11 @@ def approve_run(
         "tree": body.tree,
         "plan_hash": body.plan_hash,
         "report_hash": body.report_hash,
-        "request_id": body.request_id,
+        "request_id": client_req_id,
     }
     validate_approval_decision(decision, package)
 
-    req_id = body.request_id.strip() or uuid.uuid4().hex
+    req_id = client_req_id or uuid.uuid4().hex
     session.add(
         ApprovalRecord(
             run_id=run.id,
@@ -265,11 +288,15 @@ def request_changes(
 ) -> dict[str, Any]:
     """Request changes on an awaiting run with human feedback."""
     run = get_owned_run(session, run_id, user)
+    client_req_id = _resolve_request_id(request, body.request_id)
+    if _find_existing_approval(session, run.id, client_req_id) is not None:
+        return {**_serialize_run(run), "idempotent_replay": True}
+
     feedback = body.feedback.strip()
     if not feedback:
         raise ValidationError("Feedback is required when requesting changes")
 
-    req_id = body.request_id.strip() or uuid.uuid4().hex
+    req_id = client_req_id or uuid.uuid4().hex
     session.add(
         ApprovalRecord(
             run_id=run.id,
@@ -309,7 +336,11 @@ def reject_run(
     """Reject a proposed change set without committing or pushing."""
     run = get_owned_run(session, run_id, user)
     payload = body or RejectRunBody()
-    req_id = payload.request_id.strip() or uuid.uuid4().hex
+    client_req_id = _resolve_request_id(request, payload.request_id)
+    if _find_existing_approval(session, run.id, client_req_id) is not None:
+        return {**_serialize_run(run), "idempotent_replay": True}
+
+    req_id = client_req_id or uuid.uuid4().hex
     session.add(
         ApprovalRecord(
             run_id=run.id,

@@ -178,3 +178,51 @@ def test_reject_run_sets_rejected_status_and_audits(tmp_path: Path) -> None:
 
     events_resp = client.get(f"/runs/{run_id}/events", headers=headers)
     assert "event: REJECTED" in events_resp.text
+
+
+def test_approve_run_is_idempotent_on_replayed_request_id(tmp_path: Path) -> None:
+    client, user_id, repo_id = _setup_app(tmp_path)
+    resume_calls = 0
+
+    def fake_resume(_run_id: str, _decision: dict[str, object]) -> dict[str, str]:
+        nonlocal resume_calls
+        resume_calls += 1
+        return {"status": "COMPLETED"}
+
+    client.app.state.resume_handler = fake_resume  # type: ignore[union-attr]
+    token = create_session_token(user_id, "test-secret")
+    headers = {"Authorization": f"Bearer {token}"}
+    run_id = client.post("/runs", json={"repository_id": repo_id}, headers=headers).json()["id"]
+
+    pkg = {
+        "run_id": run_id,
+        "repo": "alice/demo",
+        "base": "a" * 40,
+        "tree": "b" * 40,
+        "plan_hash": "p" * 64,
+        "report_hash": "r" * 64,
+        "expires": time.time() + 600,
+        "diff": "+fixed",
+    }
+    with create_session_factory(client.app.state.engine)() as session:  # type: ignore[union-attr]
+        run = session.get(ExecutionRun, run_id)
+        assert run is not None
+        run.status = "AWAITING_APPROVAL"
+        run.package_json = json.dumps(pkg)
+        session.commit()
+
+    body = {
+        "base": "a" * 40,
+        "tree": "b" * 40,
+        "plan_hash": "p" * 64,
+        "report_hash": "r" * 64,
+        "request_id": "idem-1",
+    }
+    first = client.post(f"/runs/{run_id}/approve", json=body, headers=headers)
+    second = client.post(f"/runs/{run_id}/approve", json=body, headers=headers)
+
+    assert first.status_code == 200
+    assert first.json()["status"] == "COMPLETED"
+    assert second.status_code == 200
+    assert second.json()["idempotent_replay"] is True
+    assert resume_calls == 1
