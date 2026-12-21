@@ -23,6 +23,7 @@ import {
   ChangeRequestForm,
   type ChangeRequestPayload,
 } from "@/components/ChangeRequestForm";
+import { PullRequestBanner } from "@/components/PullRequestBanner";
 
 export default function RunDetailPage() {
   const params = useParams<{ id: string }>();
@@ -197,6 +198,12 @@ export default function RunDetailPage() {
           All Runs
         </Link>
       </div>
+
+      <PullRequestBanner
+        prUrl={run.pr_url}
+        prNumber={run.pr_number}
+        branchName={run.branch_name}
+      />
 
       <LiveProgress
         runId={run.id}
