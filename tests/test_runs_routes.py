@@ -160,3 +160,21 @@ def test_request_changes_requires_feedback_and_sets_repair_status(tmp_path: Path
     )
     assert ok.status_code == 200
     assert ok.json()["status"] == "REPAIR"
+
+
+def test_reject_run_sets_rejected_status_and_audits(tmp_path: Path) -> None:
+    client, user_id, repo_id = _setup_app(tmp_path)
+    token = create_session_token(user_id, "test-secret")
+    headers = {"Authorization": f"Bearer {token}"}
+    run_id = client.post("/runs", json={"repository_id": repo_id}, headers=headers).json()["id"]
+
+    resp = client.post(
+        f"/runs/{run_id}/reject",
+        json={"reason": "Not needed", "request_id": "rej-1"},
+        headers=headers,
+    )
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "REJECTED"
+
+    events_resp = client.get(f"/runs/{run_id}/events", headers=headers)
+    assert "event: REJECTED" in events_resp.text

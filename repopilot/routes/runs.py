@@ -52,6 +52,13 @@ class RequestChangesBody(BaseModel):
     request_id: str = ""
 
 
+class RejectRunBody(BaseModel):
+    """Optional payload when rejecting a proposed change set."""
+
+    reason: str = ""
+    request_id: str = ""
+
+
 def _serialize_run(run: ExecutionRun) -> dict[str, Any]:
     return {
         "id": run.id,
@@ -286,6 +293,46 @@ def request_changes(
     resume_handler = getattr(request.app.state, "resume_handler", None)
     if resume_handler is not None:
         resume_handler(run.id, {"action": "request_changes", "feedback": feedback})
+
+    session.refresh(run)
+    return _serialize_run(run)
+
+
+@router.post("/{run_id}/reject")
+def reject_run(
+    run_id: str,
+    request: Request,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_db_session)],
+    body: RejectRunBody | None = None,
+) -> dict[str, Any]:
+    """Reject a proposed change set without committing or pushing."""
+    run = get_owned_run(session, run_id, user)
+    payload = body or RejectRunBody()
+    req_id = payload.request_id.strip() or uuid.uuid4().hex
+    session.add(
+        ApprovalRecord(
+            run_id=run.id,
+            user_id=user.id,
+            action="reject",
+            request_id=req_id,
+            feedback=payload.reason.strip(),
+        )
+    )
+    session.add(
+        AuditEventRecord(
+            run_id=run.id,
+            user_id=user.id,
+            event_type="REJECTED",
+            detail=payload.reason.strip() or f"Rejected by {user.username}",
+        )
+    )
+    run.status = "REJECTED"
+    session.commit()
+
+    resume_handler = getattr(request.app.state, "resume_handler", None)
+    if resume_handler is not None:
+        resume_handler(run.id, {"action": "reject", "user": user.username})
 
     session.refresh(run)
     return _serialize_run(run)
