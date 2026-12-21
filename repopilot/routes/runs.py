@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from repopilot.auth import get_current_user, get_owned_repository, get_owned_run
 from repopilot.db import get_db_session
+from repopilot.errors import ApprovalError
 from repopilot.models.entities import AuditEventRecord, ExecutionRun, FindingRecord, User
 
 router = APIRouter(prefix="/runs", tags=["runs"])
@@ -146,3 +147,16 @@ def stream_run_events(
         yield f"event: STATUS\ndata: {json.dumps(status_payload)}\n\n"
 
     return StreamingResponse(event_stream(), media_type="text/event-stream")
+
+
+@router.get("/{run_id}/review")
+def get_run_review(
+    run_id: str,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_db_session)],
+) -> dict[str, Any]:
+    """Return the reviewable diff, commit plan, and verification report for a run."""
+    run = get_owned_run(session, run_id, user)
+    if not run.package_json:
+        raise ApprovalError("Review package is not ready for this run")
+    return dict(json.loads(run.package_json))

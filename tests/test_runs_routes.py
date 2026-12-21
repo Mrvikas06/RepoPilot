@@ -1,5 +1,6 @@
 """Tests for execution run HTTP routes."""
 
+import json
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -8,7 +9,7 @@ from repopilot.app import create_app
 from repopilot.auth import create_session_token
 from repopilot.config import Settings
 from repopilot.db import Base, create_session_factory
-from repopilot.models.entities import Repository, User
+from repopilot.models.entities import ExecutionRun, Repository, User
 
 
 def _setup_app(tmp_path: Path) -> tuple[TestClient, int, int]:
@@ -71,3 +72,23 @@ def test_stream_run_events_returns_sse_stream(tmp_path: Path) -> None:
     assert resp.headers["content-type"].startswith("text/event-stream")
     assert "event: RUN_CREATED" in resp.text
     assert "event: STATUS" in resp.text
+
+
+def test_get_run_review_returns_persisted_package_or_409(tmp_path: Path) -> None:
+    client, user_id, repo_id = _setup_app(tmp_path)
+    token = create_session_token(user_id, "test-secret")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    run_id = client.post("/runs", json={"repository_id": repo_id}, headers=headers).json()["id"]
+    assert client.get(f"/runs/{run_id}/review", headers=headers).status_code == 409
+
+    with create_session_factory(client.app.state.engine)() as session:  # type: ignore[union-attr]
+        run = session.get(ExecutionRun, run_id)
+        assert run is not None
+        run.status = "AWAITING_APPROVAL"
+        run.package_json = json.dumps({"run_id": run_id, "tree": "b" * 40, "diff": "+fixed"})
+        session.commit()
+
+    review_resp = client.get(f"/runs/{run_id}/review", headers=headers)
+    assert review_resp.status_code == 200
+    assert review_resp.json()["diff"] == "+fixed"
