@@ -24,6 +24,7 @@ import {
   type ChangeRequestPayload,
 } from "@/components/ChangeRequestForm";
 import { PullRequestBanner } from "@/components/PullRequestBanner";
+import { ErrorBanner } from "@/components/ErrorBanner";
 
 export default function RunDetailPage() {
   const params = useParams<{ id: string }>();
@@ -132,27 +133,31 @@ export default function RunDetailPage() {
   };
 
   if (loading) {
-    const activeFile = useMemo(
-    () => parsedFiles.find((f) => f.path === selectedFile) ?? null,
-    [parsedFiles, selectedFile],
-  );
-
-  return (
+    return (
       <div className="panel p-6 text-sm text-[var(--text-secondary)]">
         Loading run {runId}...
       </div>
     );
   }
 
-  if (error || !run) {
-    const activeFile = useMemo(
-    () => parsedFiles.find((f) => f.path === selectedFile) ?? null,
-    [parsedFiles, selectedFile],
-  );
-
-  return (
+  if (error && !run) {
+    return (
       <div className="panel p-6 space-y-3">
-        <p className="text-sm text-rose-300">{error ?? "Run not found"}</p>
+        <ErrorBanner message={error} onRetry={() => void loadRun()} />
+        <Link
+          href="/"
+          className="inline-block text-xs text-[var(--accent)] hover:underline"
+        >
+          Back to dashboard
+        </Link>
+      </div>
+    );
+  }
+
+  if (!run) {
+    return (
+      <div className="panel p-6 space-y-3">
+        <ErrorBanner message="Run not found" />
         <Link
           href="/"
           className="inline-block text-xs text-[var(--accent)] hover:underline"
@@ -204,6 +209,16 @@ export default function RunDetailPage() {
         prNumber={run.pr_number}
         branchName={run.branch_name}
       />
+
+      {error && (
+        <ErrorBanner
+          message={error}
+          onRetry={() => void loadRun()}
+          onDismiss={() => setError(null)}
+        />
+      )}
+
+      {run.error_message && <ErrorBanner message={run.error_message} />}
 
       <LiveProgress
         runId={run.id}

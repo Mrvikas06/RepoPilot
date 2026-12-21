@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { apiClient, ApiError } from "@/lib/api";
 import type { RepositoryItem } from "@/lib/types";
+import { ErrorBanner } from "@/components/ErrorBanner";
 
 export function NewRunForm({ repository }: { repository: RepositoryItem }) {
   const router = useRouter();
@@ -46,14 +47,7 @@ export function NewRunForm({ repository }: { repository: RepositoryItem }) {
         </p>
       </div>
 
-      {error && (
-        <div
-          role="alert"
-          className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300"
-        >
-          {error}
-        </div>
-      )}
+      {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
 
       <div>
         <label className="block text-xs font-medium text-slate-300" htmlFor="test-cmd">

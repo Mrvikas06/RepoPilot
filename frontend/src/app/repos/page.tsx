@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { NewRunForm } from "@/components/NewRunForm";
 import { EmptyState } from "@/components/EmptyState";
+import { ErrorBanner } from "@/components/ErrorBanner";
 import { apiClient, ApiError } from "@/lib/api";
 import type { RepositoryItem } from "@/lib/types";
 
@@ -45,14 +46,7 @@ export default function RepositoriesPage() {
       </div>
 
       {loading && <p className="text-sm text-slate-400">Loading repositories...</p>}
-      {error && (
-        <div
-          role="alert"
-          className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300"
-        >
-          {error}
-        </div>
-      )}
+      {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
 
       {!loading && !error && repos.length === 0 && (
         <EmptyState

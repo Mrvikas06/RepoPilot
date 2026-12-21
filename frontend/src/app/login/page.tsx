@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { apiClient, ApiError } from "@/lib/api";
+import { ErrorBanner } from "@/components/ErrorBanner";
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
@@ -34,11 +35,8 @@ export default function LoginPage() {
         </p>
 
         {error && (
-          <div
-            role="alert"
-            className="mt-4 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300"
-          >
-            {error}
+          <div className="mt-4">
+            <ErrorBanner message={error} onDismiss={() => setError(null)} />
           </div>
         )}
 
