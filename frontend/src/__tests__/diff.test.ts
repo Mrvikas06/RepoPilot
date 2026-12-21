@@ -34,4 +34,17 @@ describe("parseUnifiedDiff", () => {
   it("returns empty list for blank diff", () => {
     expect(parseUnifiedDiff("   \n")).toEqual([]);
   });
+
+  it("pairs removed and added lines into split change rows", () => {
+    const files = parseUnifiedDiff(SAMPLE_DIFF);
+    const calc = files[0];
+    expect(calc.rows.map((r) => r.type)).toEqual([
+      "hunk",
+      "context",
+      "change",
+      "context",
+    ]);
+    expect(calc.rows[2].oldText).toBe("    return a - b");
+    expect(calc.rows[2].newText).toBe("    return a + b");
+  });
 });

@@ -10,6 +10,7 @@ import type { ReviewPackage, RunDetail, RunEventItem } from "@/lib/types";
 import { LiveProgress } from "@/components/LiveProgress";
 import { FindingsReport } from "@/components/FindingsReport";
 import { ChangedFileTree } from "@/components/ChangedFileTree";
+import { SplitDiffView } from "@/components/SplitDiffView";
 
 export default function RunDetailPage() {
   const params = useParams<{ id: string }>();
@@ -74,7 +75,12 @@ export default function RunDetailPage() {
   );
 
   if (loading) {
-    return (
+    const activeFile = useMemo(
+    () => parsedFiles.find((f) => f.path === selectedFile) ?? null,
+    [parsedFiles, selectedFile],
+  );
+
+  return (
       <div className="panel p-6 text-sm text-[var(--text-secondary)]">
         Loading run {runId}...
       </div>
@@ -82,7 +88,12 @@ export default function RunDetailPage() {
   }
 
   if (error || !run) {
-    return (
+    const activeFile = useMemo(
+    () => parsedFiles.find((f) => f.path === selectedFile) ?? null,
+    [parsedFiles, selectedFile],
+  );
+
+  return (
       <div className="panel p-6 space-y-3">
         <p className="text-sm text-rose-300">{error ?? "Run not found"}</p>
         <Link
@@ -94,6 +105,11 @@ export default function RunDetailPage() {
       </div>
     );
   }
+
+  const activeFile = useMemo(
+    () => parsedFiles.find((f) => f.path === selectedFile) ?? null,
+    [parsedFiles, selectedFile],
+  );
 
   return (
     <div className="space-y-6">
@@ -141,10 +157,7 @@ export default function RunDetailPage() {
             selectedPath={selectedFile}
             onSelect={setSelectedFile}
           />
-          <div className="panel p-4 text-xs text-[var(--text-secondary)]">
-            Selected file: <span className="font-mono">{selectedFile ?? "none"}</span>{" "}
-            ({review.commits.length} planned commits)
-          </div>
+          <SplitDiffView file={activeFile} />
         </div>
       )}
     </div>

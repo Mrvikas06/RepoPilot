@@ -1,0 +1,83 @@
+import type { ParsedFileDiff } from "@/lib/diff";
+
+interface SplitDiffViewProps {
+  file: ParsedFileDiff | null;
+}
+
+export function SplitDiffView({ file }: SplitDiffViewProps) {
+  if (!file) {
+    return (
+      <section className="panel p-6 text-sm text-[var(--text-muted)]">
+        Select a changed file to inspect the split diff.
+      </section>
+    );
+  }
+
+  return (
+    <section className="panel overflow-hidden">
+      <header className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5">
+        <span className="font-mono text-xs font-medium text-[var(--text-primary)]">
+          {file.path}
+        </span>
+        <span className="font-mono text-xs">
+          <span className="text-emerald-400">+{file.additions}</span>{" "}
+          <span className="text-rose-400">-{file.deletions}</span>
+        </span>
+      </header>
+
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse font-mono text-xs">
+          <tbody>
+            {file.rows.map((row, idx) => {
+              if (row.type === "hunk") {
+                return (
+                  <tr
+                    key={idx}
+                    className="bg-sky-500/10 text-sky-300 border-y border-[var(--border-subtle)]"
+                  >
+                    <td colSpan={4} className="px-3 py-1">
+                      {row.oldText}
+                    </td>
+                  </tr>
+                );
+              }
+
+              const leftBg =
+                row.type === "remove" || row.type === "change"
+                  ? "bg-rose-500/10 text-rose-200"
+                  : "text-[var(--text-secondary)]";
+              const rightBg =
+                row.type === "add" || row.type === "change"
+                  ? "bg-emerald-500/10 text-emerald-200"
+                  : "text-[var(--text-secondary)]";
+
+              return (
+                <tr
+                  key={idx}
+                  className="border-b border-[var(--border-subtle)]/40 align-top"
+                >
+                  <td className="w-10 select-none border-r border-[var(--border-subtle)] px-2 py-0.5 text-right text-[var(--text-muted)]">
+                    {row.oldLine ?? ""}
+                  </td>
+                  <td
+                    className={`w-1/2 whitespace-pre-wrap break-all border-r border-[var(--border-subtle)] px-3 py-0.5 ${leftBg}`}
+                  >
+                    {row.oldText}
+                  </td>
+                  <td className="w-10 select-none border-r border-[var(--border-subtle)] px-2 py-0.5 text-right text-[var(--text-muted)]">
+                    {row.newLine ?? ""}
+                  </td>
+                  <td
+                    className={`w-1/2 whitespace-pre-wrap break-all px-3 py-0.5 ${rightBg}`}
+                  >
+                    {row.newText}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
