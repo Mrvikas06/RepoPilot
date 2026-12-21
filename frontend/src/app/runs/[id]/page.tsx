@@ -7,6 +7,7 @@ import { apiClient, ApiError } from "@/lib/api";
 import { statusBadgeClasses } from "@/lib/theme";
 import type { ReviewPackage, RunDetail, RunEventItem } from "@/lib/types";
 import { LiveProgress } from "@/components/LiveProgress";
+import { FindingsReport } from "@/components/FindingsReport";
 
 export default function RunDetailPage() {
   const params = useParams<{ id: string }>();
@@ -116,6 +117,8 @@ export default function RunDetailPage() {
         runStatus={run.status}
         onEvent={handleLiveEvent}
       />
+
+      <FindingsReport findings={run.findings} />
 
       {review && (
         <div className="panel p-4 text-xs text-[var(--text-secondary)]">
