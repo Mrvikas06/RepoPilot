@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     github_app_private_key: str | None = None
     github_webhook_secret: str | None = None
     github_api_base_url: str = "https://api.github.com"
+    github_oauth_client_id: str | None = None
+    github_oauth_client_secret: str | None = None
+    session_secret: str = "dev-insecure-session-secret-change-me"
     api_host: str = "0.0.0.0"
     api_port: int = 8000
 

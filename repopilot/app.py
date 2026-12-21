@@ -11,7 +11,7 @@ from repopilot.config import Settings, get_settings
 from repopilot.db import create_db_engine, create_session_factory
 from repopilot.errors import RepoPilotError
 from repopilot.logging import configure_logging
-from repopilot.routes import health
+from repopilot.routes import auth, health
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -45,6 +45,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     application.include_router(health.router)
+    application.include_router(auth.router)
 
     return application
 

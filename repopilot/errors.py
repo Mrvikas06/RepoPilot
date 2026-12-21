@@ -57,6 +57,20 @@ class NotFoundError(RepoPilotError):
     status_code = 404
 
 
+class UnauthorizedError(RepoPilotError):
+    """Raised when authentication is missing or invalid."""
+
+    code = "unauthorized"
+    status_code = 401
+
+
+class ForbiddenError(RepoPilotError):
+    """Raised when an authenticated user lacks access to a resource."""
+
+    code = "forbidden"
+    status_code = 403
+
+
 class DatabaseError(RepoPilotError):
     """Raised when a database operation or health check fails."""
 
