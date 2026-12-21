@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { NewRunForm } from "@/components/NewRunForm";
 import { apiClient, ApiError } from "@/lib/api";
 import type { RepositoryItem } from "@/lib/types";
 
@@ -59,29 +60,34 @@ export default function RepositoriesPage() {
       )}
 
       {!loading && repos.length > 0 && (
-        <div className="grid gap-3 md:grid-cols-2">
-          {repos.map((repo) => {
-            const selected = repo.id === selectedId;
-            return (
-              <button
-                key={repo.id}
-                type="button"
-                onClick={() => setSelectedId(repo.id)}
-                className={`panel p-4 text-left transition ${
-                  selected
-                    ? "border-blue-500 bg-blue-500/10"
-                    : "hover:border-slate-600"
-                }`}
-              >
-                <div className="font-medium text-slate-100">{repo.full_name}</div>
-                <div className="mt-1 text-xs text-slate-400">
-                  Default branch: <span className="font-mono">{repo.default_branch}</span> ·
-                  Installation #{repo.installation_id}
-                </div>
-              </button>
-            );
-          })}
-        </div>
+        <>
+          <div className="grid gap-3 md:grid-cols-2">
+            {repos.map((repo) => {
+              const selected = repo.id === selectedId;
+              return (
+                <button
+                  key={repo.id}
+                  type="button"
+                  onClick={() => setSelectedId(repo.id)}
+                  className={`panel p-4 text-left transition ${
+                    selected
+                      ? "border-blue-500 bg-blue-500/10"
+                      : "hover:border-slate-600"
+                  }`}
+                >
+                  <div className="font-medium text-slate-100">{repo.full_name}</div>
+                  <div className="mt-1 text-xs text-slate-400">
+                    Default branch: <span className="font-mono">{repo.default_branch}</span> ·
+                    Installation #{repo.installation_id}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+          {repos.find((r) => r.id === selectedId) && (
+            <NewRunForm repository={repos.find((r) => r.id === selectedId)!} />
+          )}
+        </>
       )}
     </div>
   );
