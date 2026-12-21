@@ -19,6 +19,10 @@ import {
   type ApprovePayload,
   type RejectPayload,
 } from "@/components/ApprovalActions";
+import {
+  ChangeRequestForm,
+  type ChangeRequestPayload,
+} from "@/components/ChangeRequestForm";
 
 export default function RunDetailPage() {
   const params = useParams<{ id: string }>();
@@ -105,6 +109,22 @@ export default function RunDetailPage() {
       await loadRun();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to reject run");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRequestChanges = async (payload: ChangeRequestPayload) => {
+    if (!run) return;
+    setSubmitting(true);
+    try {
+      await apiClient.requestChanges(run.id, payload);
+      setShowChangesForm(false);
+      await loadRun();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to request changes",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -220,6 +240,14 @@ export default function RunDetailPage() {
             onToggleChanges={() => setShowChangesForm((prev) => !prev)}
             onReject={handleReject}
           />
+
+          {showChangesForm && (
+            <ChangeRequestForm
+              submitting={submitting}
+              onSubmit={handleRequestChanges}
+              onCancel={() => setShowChangesForm(false)}
+            />
+          )}
         </>
       )}
     </div>
