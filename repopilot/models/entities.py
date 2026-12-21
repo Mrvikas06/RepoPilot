@@ -3,7 +3,7 @@
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from repopilot.db import Base
@@ -72,3 +72,22 @@ class ExecutionRun(Base):
 
     user: Mapped[User] = relationship()
     repository: Mapped[Repository] = relationship()
+
+
+class FindingRecord(Base):
+    """Persisted Auditor finding associated with an execution run."""
+
+    __tablename__ = "findings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_id: Mapped[str] = mapped_column(
+        ForeignKey("execution_runs.id"), nullable=False, index=True
+    )
+    finding_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    path: Mapped[str] = mapped_column(String(500), nullable=False)
+    evidence: Mapped[str] = mapped_column(Text, nullable=False)
+    confirmed: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, nullable=False
+    )

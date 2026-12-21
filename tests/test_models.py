@@ -3,7 +3,7 @@
 from sqlalchemy.orm import Session
 
 from repopilot.db import Base, create_db_engine, create_session_factory
-from repopilot.models.entities import ExecutionRun, Repository, User
+from repopilot.models.entities import ExecutionRun, FindingRecord, Repository, User
 
 
 def _memory_session() -> Session:
@@ -62,3 +62,29 @@ def test_execution_run_model_defaults_and_relationships() -> None:
         assert run.status == "QUEUED"
         assert run.user.username == "runner1"
         assert run.repository.full_name == "runner1/app"
+
+
+def test_finding_record_persists_with_run() -> None:
+    with _memory_session() as session:
+        user = User(github_id=104, username="fuser")
+        session.add(user)
+        session.flush()
+        repo = Repository(owner_id=user.id, installation_id=1, full_name="fuser/repo")
+        session.add(repo)
+        session.flush()
+        run = ExecutionRun(user_id=user.id, repository_id=repo.id)
+        session.add(run)
+        session.flush()
+
+        finding = FindingRecord(
+            run_id=run.id,
+            finding_key="BUG-1",
+            kind="bug",
+            path="m.py",
+            evidence="a - b",
+            confirmed=True,
+        )
+        session.add(finding)
+        session.commit()
+        assert finding.id is not None
+        assert finding.confirmed is True
