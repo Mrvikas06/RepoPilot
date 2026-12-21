@@ -11,8 +11,8 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from repopilot.db import get_db_session
-from repopilot.errors import UnauthorizedError
-from repopilot.models.entities import User
+from repopilot.errors import ForbiddenError, NotFoundError, UnauthorizedError
+from repopilot.models.entities import ExecutionRun, Repository, User
 
 SESSION_COOKIE_NAME = "repopilot_session"
 
@@ -75,3 +75,23 @@ def get_current_user(
     if user is None:
         raise UnauthorizedError("Authenticated user no longer exists")
     return user
+
+
+def get_owned_repository(session: Session, repository_id: int, user: User) -> Repository:
+    """Load `Repository` and enforce that `user` is its owner."""
+    repo = session.get(Repository, repository_id)
+    if repo is None:
+        raise NotFoundError(f"Repository {repository_id} not found")
+    if repo.owner_id != user.id:
+        raise ForbiddenError("You do not own this repository")
+    return repo
+
+
+def get_owned_run(session: Session, run_id: str, user: User) -> ExecutionRun:
+    """Load `ExecutionRun` and enforce that `user` is its owner."""
+    run = session.get(ExecutionRun, run_id)
+    if run is None:
+        raise NotFoundError(f"Run {run_id} not found")
+    if run.user_id != user.id:
+        raise ForbiddenError("You do not own this execution run")
+    return run

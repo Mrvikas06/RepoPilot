@@ -2,11 +2,15 @@
 
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from repopilot.app import create_app
+from repopilot.auth import get_owned_repository, get_owned_run
 from repopilot.config import Settings
-from repopilot.db import Base
+from repopilot.db import Base, create_session_factory
+from repopilot.errors import ForbiddenError, NotFoundError
+from repopilot.models.entities import ExecutionRun, Repository, User
 
 
 def _test_client(tmp_path: Path) -> TestClient:
@@ -56,3 +60,29 @@ def test_protected_me_route_requires_valid_session(tmp_path: Path) -> None:
 
     bearer_resp = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert bearer_resp.status_code == 200
+
+
+def test_get_owned_run_and_repository_enforce_ownership(tmp_path: Path) -> None:
+    client = _test_client(tmp_path)
+    engine = client.app.state.engine  # type: ignore[union-attr]
+    with create_session_factory(engine)() as session:
+        owner = User(github_id=1, username="owner")
+        other = User(github_id=2, username="other")
+        session.add_all([owner, other])
+        session.flush()
+        repo = Repository(owner_id=owner.id, installation_id=1, full_name="owner/r")
+        session.add(repo)
+        session.flush()
+        run = ExecutionRun(user_id=owner.id, repository_id=repo.id)
+        session.add(run)
+        session.commit()
+
+        assert get_owned_repository(session, repo.id, owner).id == repo.id
+        assert get_owned_run(session, run.id, owner).id == run.id
+
+        with pytest.raises(ForbiddenError):
+            get_owned_repository(session, repo.id, other)
+        with pytest.raises(ForbiddenError):
+            get_owned_run(session, run.id, other)
+        with pytest.raises(NotFoundError):
+            get_owned_run(session, "missing-run", owner)
