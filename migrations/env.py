@@ -7,6 +7,7 @@ from sqlalchemy import engine_from_config, pool
 
 from repopilot.config import get_settings
 from repopilot.db import Base
+from repopilot.models import entities  # noqa: F401
 
 config = context.config
 
