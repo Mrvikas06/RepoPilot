@@ -1,0 +1,55 @@
+"""Tests for execution run HTTP routes."""
+
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from repopilot.app import create_app
+from repopilot.auth import create_session_token
+from repopilot.config import Settings
+from repopilot.db import Base, create_session_factory
+from repopilot.models.entities import Repository, User
+
+
+def _setup_app(tmp_path: Path) -> tuple[TestClient, int, int]:
+    db_url = f"sqlite+pysqlite:///{(tmp_path / 'runs.db').as_posix()}"
+    settings = Settings(
+        _env_file=None,
+        environment="test",
+        database_url=db_url,
+        session_secret="test-secret",
+    )
+    app = create_app(settings)
+    Base.metadata.create_all(app.state.engine)
+    with create_session_factory(app.state.engine)() as session:
+        user = User(github_id=10, username="alice")
+        session.add(user)
+        session.flush()
+        repo = Repository(owner_id=user.id, installation_id=1, full_name="alice/demo")
+        session.add(repo)
+        session.commit()
+        user_id, repo_id = user.id, repo.id
+    return TestClient(app), user_id, repo_id
+
+
+def test_create_list_and_get_run_routes(tmp_path: Path) -> None:
+    client, user_id, repo_id = _setup_app(tmp_path)
+    token = create_session_token(user_id, "test-secret")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    created = client.post(
+        "/runs",
+        json={"repository_id": repo_id, "checks": {"tests": "pytest"}},
+        headers=headers,
+    )
+    assert created.status_code == 201
+    run_id = created.json()["id"]
+    assert created.json()["status"] == "QUEUED"
+
+    listed = client.get("/runs", headers=headers)
+    assert listed.status_code == 200
+    assert [r["id"] for r in listed.json()] == [run_id]
+
+    detail = client.get(f"/runs/{run_id}", headers=headers)
+    assert detail.status_code == 200
+    assert detail.json()["findings"] == []
