@@ -1,13 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { apiClient, ApiError } from "@/lib/api";
+import { parseUnifiedDiff } from "@/lib/diff";
 import { statusBadgeClasses } from "@/lib/theme";
 import type { ReviewPackage, RunDetail, RunEventItem } from "@/lib/types";
 import { LiveProgress } from "@/components/LiveProgress";
 import { FindingsReport } from "@/components/FindingsReport";
+import { ChangedFileTree } from "@/components/ChangedFileTree";
 
 export default function RunDetailPage() {
   const params = useParams<{ id: string }>();
@@ -15,8 +17,20 @@ export default function RunDetailPage() {
 
   const [run, setRun] = useState<RunDetail | null>(null);
   const [review, setReview] = useState<ReviewPackage | null>(null);
+  const [selectedFile, setSelectedFile] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const parsedFiles = useMemo(
+    () => (review ? parseUnifiedDiff(review.diff) : []),
+    [review],
+  );
+
+  useEffect(() => {
+    if (parsedFiles.length > 0 && !selectedFile) {
+      setSelectedFile(parsedFiles[0].path);
+    }
+  }, [parsedFiles, selectedFile]);
 
   const loadRun = useCallback(async () => {
     try {
@@ -121,8 +135,16 @@ export default function RunDetailPage() {
       <FindingsReport findings={run.findings} />
 
       {review && (
-        <div className="panel p-4 text-xs text-[var(--text-secondary)]">
-          Review package ready ({review.commits.length} planned commits).
+        <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
+          <ChangedFileTree
+            files={parsedFiles}
+            selectedPath={selectedFile}
+            onSelect={setSelectedFile}
+          />
+          <div className="panel p-4 text-xs text-[var(--text-secondary)]">
+            Selected file: <span className="font-mono">{selectedFile ?? "none"}</span>{" "}
+            ({review.commits.length} planned commits)
+          </div>
         </div>
       )}
     </div>
