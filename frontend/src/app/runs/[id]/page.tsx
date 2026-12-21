@@ -11,6 +11,7 @@ import { LiveProgress } from "@/components/LiveProgress";
 import { FindingsReport } from "@/components/FindingsReport";
 import { ChangedFileTree } from "@/components/ChangedFileTree";
 import { SplitDiffView } from "@/components/SplitDiffView";
+import { GateResultsPanel } from "@/components/GateResultsPanel";
 
 export default function RunDetailPage() {
   const params = useParams<{ id: string }>();
@@ -151,14 +152,21 @@ export default function RunDetailPage() {
       <FindingsReport findings={run.findings} />
 
       {review && (
-        <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
-          <ChangedFileTree
-            files={parsedFiles}
-            selectedPath={selectedFile}
-            onSelect={setSelectedFile}
+        <>
+          <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
+            <ChangedFileTree
+              files={parsedFiles}
+              selectedPath={selectedFile}
+              onSelect={setSelectedFile}
+            />
+            <SplitDiffView file={activeFile} />
+          </div>
+
+          <GateResultsPanel
+            baseline={review.report.baseline}
+            results={review.report.results}
           />
-          <SplitDiffView file={activeFile} />
-        </div>
+        </>
       )}
     </div>
   );
