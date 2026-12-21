@@ -1,0 +1,127 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { useParams } from "next/navigation";
+import Link from "next/link";
+import { apiClient, ApiError } from "@/lib/api";
+import { statusBadgeClasses } from "@/lib/theme";
+import type { ReviewPackage, RunDetail, RunEventItem } from "@/lib/types";
+import { LiveProgress } from "@/components/LiveProgress";
+
+export default function RunDetailPage() {
+  const params = useParams<{ id: string }>();
+  const runId = params.id;
+
+  const [run, setRun] = useState<RunDetail | null>(null);
+  const [review, setReview] = useState<ReviewPackage | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadRun = useCallback(async () => {
+    try {
+      const detail = await apiClient.getRun(runId);
+      setRun(detail);
+      setError(null);
+      try {
+        const pkg = await apiClient.getRunReview(runId);
+        setReview(pkg);
+      } catch (err) {
+        if (!(err instanceof ApiError && (err.status === 404 || err.status === 409))) {
+          // Review package may not be ready yet
+        }
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to load run details",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [runId]);
+
+  useEffect(() => {
+    void loadRun();
+  }, [loadRun]);
+
+  const handleLiveEvent = useCallback(
+    (ev: RunEventItem) => {
+      if (
+        ev.event_type === "awaiting_approval" ||
+        ev.event_type === "completed" ||
+        ev.event_type === "failed" ||
+        ev.event_type === "pr_created" ||
+        ev.status === "awaiting_approval"
+      ) {
+        void loadRun();
+      }
+    },
+    [loadRun],
+  );
+
+  if (loading) {
+    return (
+      <div className="panel p-6 text-sm text-[var(--text-secondary)]">
+        Loading run {runId}...
+      </div>
+    );
+  }
+
+  if (error || !run) {
+    return (
+      <div className="panel p-6 space-y-3">
+        <p className="text-sm text-rose-300">{error ?? "Run not found"}</p>
+        <Link
+          href="/"
+          className="inline-block text-xs text-[var(--accent)] hover:underline"
+        >
+          Back to dashboard
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-3">
+            <h1 className="text-xl font-semibold text-[var(--text-primary)]">
+              Run <span className="font-mono">{run.id.slice(0, 8)}</span>
+            </h1>
+            <span
+              className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusBadgeClasses(run.status)}`}
+            >
+              {run.status}
+            </span>
+          </div>
+          {run.base_commit && (
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
+              Base commit:{" "}
+              <span className="font-mono text-[var(--text-secondary)]">
+                {run.base_commit.slice(0, 12)}
+              </span>
+            </p>
+          )}
+        </div>
+        <Link
+          href="/"
+          className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+        >
+          All Runs
+        </Link>
+      </div>
+
+      <LiveProgress
+        runId={run.id}
+        runStatus={run.status}
+        onEvent={handleLiveEvent}
+      />
+
+      {review && (
+        <div className="panel p-4 text-xs text-[var(--text-secondary)]">
+          Review package ready ({review.commits.length} planned commits).
+        </div>
+      )}
+    </div>
+  );
+}
