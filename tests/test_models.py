@@ -5,7 +5,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from repopilot.db import Base, create_db_engine, create_session_factory
-from repopilot.models.entities import ApprovalRecord, ExecutionRun, FindingRecord, Repository, User
+from repopilot.models.entities import (
+    ApprovalRecord,
+    AuditEventRecord,
+    ExecutionRun,
+    FindingRecord,
+    Repository,
+    User,
+)
 
 
 def _memory_session() -> Session:
@@ -124,3 +131,28 @@ def test_approval_record_enforces_unique_run_request_id() -> None:
         session.add(rec2)
         with pytest.raises(IntegrityError):
             session.commit()
+
+
+def test_audit_event_record_persists_events() -> None:
+    with _memory_session() as session:
+        user = User(github_id=106, username="auditor1")
+        session.add(user)
+        session.flush()
+        repo = Repository(owner_id=user.id, installation_id=1, full_name="auditor1/repo")
+        session.add(repo)
+        session.flush()
+        run = ExecutionRun(user_id=user.id, repository_id=repo.id)
+        session.add(run)
+        session.flush()
+
+        ev = AuditEventRecord(
+            run_id=run.id,
+            user_id=user.id,
+            event_type="APPROVED",
+            tree_hash="b" * 40,
+            detail="Approved via API",
+        )
+        session.add(ev)
+        session.commit()
+        assert ev.id is not None
+        assert ev.event_type == "APPROVED"
