@@ -1,8 +1,11 @@
 """Execution run management, review, and approval HTTP routes."""
 
+import json
+from collections.abc import Iterator
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, status
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -113,3 +116,33 @@ def get_run(
         for f in findings
     ]
     return data
+
+
+@router.get("/{run_id}/events")
+def stream_run_events(
+    run_id: str,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_db_session)],
+) -> StreamingResponse:
+    """Stream Server-Sent Events (SSE) for an owned execution run."""
+    run = get_owned_run(session, run_id, user)
+    events = session.scalars(
+        select(AuditEventRecord)
+        .where(AuditEventRecord.run_id == run.id)
+        .order_by(AuditEventRecord.id.asc())
+    ).all()
+
+    def event_stream() -> Iterator[str]:
+        for ev in events:
+            payload = {
+                "id": ev.id,
+                "event_type": ev.event_type,
+                "tree_hash": ev.tree_hash,
+                "detail": ev.detail,
+                "created_at": ev.created_at.isoformat(),
+            }
+            yield f"event: {ev.event_type}\ndata: {json.dumps(payload)}\n\n"
+        status_payload = {"run_id": run.id, "status": run.status}
+        yield f"event: STATUS\ndata: {json.dumps(status_payload)}\n\n"
+
+    return StreamingResponse(event_stream(), media_type="text/event-stream")

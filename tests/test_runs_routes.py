@@ -53,3 +53,21 @@ def test_create_list_and_get_run_routes(tmp_path: Path) -> None:
     detail = client.get(f"/runs/{run_id}", headers=headers)
     assert detail.status_code == 200
     assert detail.json()["findings"] == []
+
+
+def test_stream_run_events_returns_sse_stream(tmp_path: Path) -> None:
+    client, user_id, repo_id = _setup_app(tmp_path)
+    token = create_session_token(user_id, "test-secret")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    run_id = client.post(
+        "/runs",
+        json={"repository_id": repo_id},
+        headers=headers,
+    ).json()["id"]
+
+    resp = client.get(f"/runs/{run_id}/events", headers=headers)
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("text/event-stream")
+    assert "event: RUN_CREATED" in resp.text
+    assert "event: STATUS" in resp.text
