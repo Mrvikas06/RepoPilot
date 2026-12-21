@@ -13,6 +13,7 @@ import { ChangedFileTree } from "@/components/ChangedFileTree";
 import { SplitDiffView } from "@/components/SplitDiffView";
 import { GateResultsPanel } from "@/components/GateResultsPanel";
 import { ReviewerPanel } from "@/components/ReviewerPanel";
+import { CommitPlanPreview } from "@/components/CommitPlanPreview";
 
 export default function RunDetailPage() {
   const params = useParams<{ id: string }>();
@@ -170,6 +171,12 @@ export default function RunDetailPage() {
             />
             <ReviewerPanel review={review.report.review} />
           </div>
+
+          <CommitPlanPreview
+            commits={review.commits}
+            treeHash={review.tree}
+            planHash={review.plan_hash}
+          />
         </>
       )}
     </div>
