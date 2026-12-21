@@ -138,3 +138,25 @@ def test_approve_run_validates_hashes_and_updates_status(tmp_path: Path) -> None
     )
     assert ok.status_code == 200
     assert ok.json()["status"] == "APPROVED"
+
+
+def test_request_changes_requires_feedback_and_sets_repair_status(tmp_path: Path) -> None:
+    client, user_id, repo_id = _setup_app(tmp_path)
+    token = create_session_token(user_id, "test-secret")
+    headers = {"Authorization": f"Bearer {token}"}
+    run_id = client.post("/runs", json={"repository_id": repo_id}, headers=headers).json()["id"]
+
+    empty = client.post(
+        f"/runs/{run_id}/request-changes",
+        json={"feedback": "   "},
+        headers=headers,
+    )
+    assert empty.status_code == 422
+
+    ok = client.post(
+        f"/runs/{run_id}/request-changes",
+        json={"feedback": "Add edge-case test", "request_id": "chg-1"},
+        headers=headers,
+    )
+    assert ok.status_code == 200
+    assert ok.json()["status"] == "REPAIR"

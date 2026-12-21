@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from repopilot.approval.gate import validate_approval_decision
 from repopilot.auth import get_current_user, get_owned_repository, get_owned_run
 from repopilot.db import get_db_session
-from repopilot.errors import ApprovalError
+from repopilot.errors import ApprovalError, ValidationError
 from repopilot.models.entities import (
     ApprovalRecord,
     AuditEventRecord,
@@ -42,6 +42,13 @@ class ApproveRunRequest(BaseModel):
     tree: str
     plan_hash: str
     report_hash: str
+    request_id: str = ""
+
+
+class RequestChangesBody(BaseModel):
+    """Payload to request changes and re-enter repair."""
+
+    feedback: str
     request_id: str = ""
 
 
@@ -236,6 +243,49 @@ def approve_run(
         if isinstance(result, dict) and result.get("status"):
             run.status = str(result["status"])
             session.commit()
+
+    session.refresh(run)
+    return _serialize_run(run)
+
+
+@router.post("/{run_id}/request-changes")
+def request_changes(
+    run_id: str,
+    body: RequestChangesBody,
+    request: Request,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_db_session)],
+) -> dict[str, Any]:
+    """Request changes on an awaiting run with human feedback."""
+    run = get_owned_run(session, run_id, user)
+    feedback = body.feedback.strip()
+    if not feedback:
+        raise ValidationError("Feedback is required when requesting changes")
+
+    req_id = body.request_id.strip() or uuid.uuid4().hex
+    session.add(
+        ApprovalRecord(
+            run_id=run.id,
+            user_id=user.id,
+            action="request_changes",
+            request_id=req_id,
+            feedback=feedback,
+        )
+    )
+    session.add(
+        AuditEventRecord(
+            run_id=run.id,
+            user_id=user.id,
+            event_type="CHANGES_REQUESTED",
+            detail=feedback,
+        )
+    )
+    run.status = "REPAIR"
+    session.commit()
+
+    resume_handler = getattr(request.app.state, "resume_handler", None)
+    if resume_handler is not None:
+        resume_handler(run.id, {"action": "request_changes", "feedback": feedback})
 
     session.refresh(run)
     return _serialize_run(run)
