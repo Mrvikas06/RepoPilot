@@ -25,9 +25,11 @@ RepoPilot AI separates LLM reasoning from deterministic execution:
 - `agents.py` — Pydantic output schemas and OpenAI structured-output runner for the five agents.
 - `graph.py` — LangGraph state machine (`analyze` -> `plan` -> `implement` -> `check` -> `package` -> `approval` -> `deliver`).
 - `cli.py` — Local terminal runner for disposable clones.
-- `repopilot/` — FastAPI application, configuration (`config.py`), JSON logging (`logging.py`), domain errors (`errors.py`), SQLAlchemy database helpers (`db.py`), health routes (`routes/health.py`), and safe repository access (`repo/`).
+- `repopilot/` — FastAPI application, configuration (`config.py`), JSON logging with secret redaction and trace IDs (`logging.py`), rate limiting (`rate_limit.py`), domain errors (`errors.py`), SQLAlchemy database helpers (`db.py`), HTTP routes (`routes/`), background worker (`worker.py`), GitHub App integration (`github/`), and safe repository access (`repo/`).
+- `frontend/` — Next.js App Router web interface (TypeScript, Tailwind CSS) for GitHub login, run dashboard, repository picker, live SSE progress, split diff viewer, gate/reviewer panels, and hash-bound approval.
+- `benchmarks/` — Defect benchmark repositories (`benchmarks/repos/`), scoring runner (`benchmarks/score.py`), and baseline results (`benchmarks/baseline_results.json`).
 - `migrations/` — Alembic migration environment.
-- `tests/` — Automated unit and integration test suite.
+- `tests/` — Automated unit, integration, and adversarial test suite.
 
 ## Getting Started
 
@@ -80,6 +82,38 @@ To open Pull Requests on authorized repositories, configure a GitHub App with:
 - **Repository permissions**: `Contents: Read & write`, `Pull requests: Read & write`, `Checks: Read-only`, `Metadata: Read-only`.
 - **Webhook events**: `pull_request`, `check_suite`, `installation`.
 - **Environment variables**: `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` (PEM), `GITHUB_WEBHOOK_SECRET`, and `GITHUB_API_BASE_URL` (defaults to `https://api.github.com`).
+
+### Web Interface
+
+Start the Next.js frontend in development mode:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Frontend checks:
+
+```bash
+cd frontend
+npm run typecheck
+npm test
+npm run build
+```
+
+### Defect Benchmarks
+
+Run the baseline benchmark scoring script:
+
+```bash
+python -m benchmarks.score --output benchmarks/baseline_results.json
+```
+
+### Documentation
+
+- [SECURITY.md](SECURITY.md) — Threat boundaries, sandbox isolation, hash-bound approval, and secret redaction.
+- [API.md](API.md) — HTTP endpoints, session authentication, rate limits, and idempotency.
 
 ### Linting, Type Checking, and Tests
 
