@@ -1,11 +1,31 @@
 """Structured JSON logging configuration."""
 
+import contextvars
 import json
 import logging
 import re
 import sys
 from datetime import UTC, datetime
 from typing import Any
+
+_trace_id_var: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+    "repopilot_trace_id", default=None
+)
+
+
+def get_trace_id() -> str | None:
+    """Return the active request trace identifier, if any."""
+    return _trace_id_var.get()
+
+
+def set_trace_id(trace_id: str | None) -> contextvars.Token[str | None]:
+    """Bind `trace_id` to the current execution context."""
+    return _trace_id_var.set(trace_id)
+
+
+def reset_trace_id(token: contextvars.Token[str | None]) -> None:
+    """Restore the previous trace identifier from `token`."""
+    _trace_id_var.reset(token)
 
 _SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----"), "[REDACTED_PRIVATE_KEY]"),
@@ -38,6 +58,9 @@ class JsonFormatter(logging.Formatter):
         }
         if record.exc_info:
             payload["exception"] = redact_secrets(self.formatException(record.exc_info))
+        trace_id = get_trace_id()
+        if trace_id:
+            payload["trace_id"] = trace_id
         return json.dumps(payload, default=str)
 
 
