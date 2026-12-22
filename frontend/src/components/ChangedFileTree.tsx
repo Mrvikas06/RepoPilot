@@ -39,8 +39,8 @@ export function ChangedFileTree({
                 >
                   <span className="truncate font-mono">{file.path}</span>
                   <span className="shrink-0 font-mono text-[11px]">
-                    <span className="text-emerald-400">+{file.additions}</span>{" "}
-                    <span className="text-rose-400">-{file.deletions}</span>
+                    <span className="font-medium text-emerald-800">+{file.additions}</span>{" "}
+                    <span className="font-medium text-red-800">-{file.deletions}</span>
                   </span>
                 </button>
               </li>

@@ -77,7 +77,7 @@ export function ApprovalActions({
             type="button"
             disabled={isDisabled}
             onClick={handleApprove}
-            className="rounded-md bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+            className="btn-primary px-4 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-30"
           >
             {submitting ? "Submitting..." : "Approve & Open PR"}
           </button>
@@ -86,7 +86,7 @@ export function ApprovalActions({
             type="button"
             disabled={isDisabled}
             onClick={onToggleChanges}
-            className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:border-amber-400/50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="btn-secondary px-3.5 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-30"
           >
             {showChangesForm ? "Cancel Changes" : "Request Changes"}
           </button>
@@ -95,7 +95,7 @@ export function ApprovalActions({
             type="button"
             disabled={isDisabled}
             onClick={handleReject}
-            className="rounded-md border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-[12px] border border-[#A8441C]/40 bg-[#A8441C]/10 px-3.5 py-2 text-xs font-semibold text-[#A8441C] transition hover:bg-[#A8441C]/20 disabled:cursor-not-allowed disabled:opacity-30"
           >
             Reject
           </button>

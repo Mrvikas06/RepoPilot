@@ -5,17 +5,17 @@ interface ReviewerPanelProps {
 }
 
 const VERDICT_STYLES: Record<ReviewVerdict["verdict"], string> = {
-  APPROVED: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
-  APPROVED_WITH_WARNINGS: "border-amber-500/30 bg-amber-500/10 text-amber-300",
-  REJECTED: "border-rose-500/30 bg-rose-500/10 text-rose-300",
-  NEEDS_HUMAN_REVIEW: "border-sky-500/30 bg-sky-500/10 text-sky-300",
+  APPROVED: "border-emerald-700/30 bg-emerald-500/15 text-emerald-900",
+  APPROVED_WITH_WARNINGS: "border-amber-700/35 bg-amber-500/20 text-amber-950",
+  REJECTED: "border-red-700/30 bg-red-500/15 text-red-900",
+  NEEDS_HUMAN_REVIEW: "border-sky-700/30 bg-sky-500/15 text-sky-900",
 };
 
 const SEVERITY_STYLES: Record<ReviewIssueItem["severity"], string> = {
-  critical: "border-rose-500/40 bg-rose-500/15 text-rose-300",
-  high: "border-orange-500/30 bg-orange-500/10 text-orange-300",
-  medium: "border-amber-500/30 bg-amber-500/10 text-amber-300",
-  low: "border-slate-500/30 bg-slate-500/10 text-slate-300",
+  critical: "border-red-700/40 bg-red-500/20 text-red-950",
+  high: "border-[#A8441C]/40 bg-[#A8441C]/15 text-[#A8441C]",
+  medium: "border-amber-700/35 bg-amber-500/20 text-amber-950",
+  low: "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]",
 };
 
 export function ReviewerPanel({ review }: ReviewerPanelProps) {
@@ -39,7 +39,7 @@ export function ReviewerPanel({ review }: ReviewerPanelProps) {
           Reviewer verdict not available yet.
         </p>
       ) : review.issues.length === 0 ? (
-        <p className="text-sm text-emerald-300/90">
+        <p className="text-sm text-emerald-800">
           No blocking or advisory issues reported by the reviewer.
         </p>
       ) : (

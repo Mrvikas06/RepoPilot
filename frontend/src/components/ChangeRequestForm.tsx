@@ -66,7 +66,7 @@ export function ChangeRequestForm({
       />
 
       {validationError && (
-        <p role="alert" className="text-xs text-rose-300">
+        <p role="alert" className="text-xs font-medium text-[#A8441C]">
           {validationError}
         </p>
       )}
@@ -77,7 +77,7 @@ export function ChangeRequestForm({
             type="button"
             disabled={submitting}
             onClick={onCancel}
-            className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            className="btn-secondary px-3 py-1.5 text-xs"
           >
             Cancel
           </button>
@@ -85,7 +85,7 @@ export function ChangeRequestForm({
         <button
           type="submit"
           disabled={submitting}
-          className="rounded-md bg-amber-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
+          className="btn-accent px-4 py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-30"
         >
           {submitting ? "Sending..." : "Submit Change Request"}
         </button>

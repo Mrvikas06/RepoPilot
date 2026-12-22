@@ -178,11 +178,11 @@ export default function RunDetailPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-xl font-semibold text-[var(--text-primary)]">
-              Run <span className="font-mono">{run.id.slice(0, 8)}</span>
+            <h1 className="text-3xl font-normal text-[var(--text-primary)]">
+              Run <span className="font-mono text-2xl">{run.id.slice(0, 8)}</span>
             </h1>
             <span
-              className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusBadgeClasses(run.status)}`}
+              className={`rounded-full border px-3 py-0.5 text-xs font-medium ${statusBadgeClasses(run.status)}`}
             >
               {run.status}
             </span>
@@ -198,7 +198,7 @@ export default function RunDetailPage() {
         </div>
         <Link
           href="/"
-          className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          className="btn-secondary px-3.5 py-2 text-xs"
         >
           All Runs
         </Link>

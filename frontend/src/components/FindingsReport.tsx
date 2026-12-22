@@ -6,11 +6,11 @@ interface FindingsReportProps {
 }
 
 const KIND_STYLES: Record<FindingItem["kind"], string> = {
-  security: "border-rose-500/30 bg-rose-500/10 text-rose-300",
-  bug: "border-amber-500/30 bg-amber-500/10 text-amber-300",
-  performance: "border-sky-500/30 bg-sky-500/10 text-sky-300",
-  cleanup: "border-slate-500/30 bg-slate-500/10 text-slate-300",
-  docs: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+  security: "border-red-700/30 bg-red-500/15 text-red-900",
+  bug: "border-amber-700/35 bg-amber-500/20 text-amber-950",
+  performance: "border-sky-700/30 bg-sky-500/15 text-sky-900",
+  cleanup: "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]",
+  docs: "border-emerald-700/30 bg-emerald-500/15 text-emerald-900",
 };
 
 export function FindingsReport({ findings }: FindingsReportProps) {
@@ -51,7 +51,7 @@ export function FindingsReport({ findings }: FindingsReportProps) {
                 <span
                   className={`text-xs font-medium ${
                     finding.confirmed
-                      ? "text-emerald-300"
+                      ? "text-emerald-800"
                       : "text-[var(--text-muted)]"
                   }`}
                 >

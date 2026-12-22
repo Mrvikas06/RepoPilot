@@ -23,7 +23,7 @@ export function EmptyState({
         <div className="pt-2">
           <Link
             href={actionHref}
-            className="inline-block rounded-md bg-[var(--accent)] px-3.5 py-1.5 text-xs font-medium text-white hover:opacity-90"
+            className="btn-primary inline-block px-4 py-2 text-xs"
           >
             {actionLabel}
           </Link>

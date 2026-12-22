@@ -22,8 +22,8 @@ export function SplitDiffView({ file }: SplitDiffViewProps) {
           {file.path}
         </span>
         <span className="font-mono text-xs">
-          <span className="text-emerald-400">+{file.additions}</span>{" "}
-          <span className="text-rose-400">-{file.deletions}</span>
+          <span className="font-medium text-emerald-800">+{file.additions}</span>{" "}
+          <span className="font-medium text-red-800">-{file.deletions}</span>
         </span>
       </header>
 
@@ -35,7 +35,7 @@ export function SplitDiffView({ file }: SplitDiffViewProps) {
                 return (
                   <tr
                     key={idx}
-                    className="bg-sky-500/10 text-sky-300 border-y border-[var(--border-subtle)]"
+                    className="bg-[var(--bg-elevated)] text-[var(--text-primary)] border-y border-[var(--border-subtle)]"
                   >
                     <td colSpan={4} className="px-3 py-1">
                       {row.oldText}
@@ -46,11 +46,11 @@ export function SplitDiffView({ file }: SplitDiffViewProps) {
 
               const leftBg =
                 row.type === "remove" || row.type === "change"
-                  ? "bg-rose-500/10 text-rose-200"
+                  ? "bg-red-500/15 text-red-950"
                   : "text-[var(--text-secondary)]";
               const rightBg =
                 row.type === "add" || row.type === "change"
-                  ? "bg-emerald-500/10 text-emerald-200"
+                  ? "bg-emerald-500/15 text-emerald-950"
                   : "text-[var(--text-secondary)]";
 
               return (
