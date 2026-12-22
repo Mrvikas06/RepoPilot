@@ -121,7 +121,7 @@ export function LandingSection() {
       <section className="panel card-ink-lift border-2 border-[var(--text-primary)] p-7 md:p-10">
         <div className="grid items-center gap-8 lg:grid-cols-[1.15fr_0.85fr]">
           <div className="space-y-6">
-            <h1 className="font-display text-5xl leading-[1.01] tracking-[-0.03em] text-[var(--text-primary)] sm:text-6xl">
+            <h1 className="font-display text-5xl leading-[1.0] tracking-[-0.025em] text-[var(--text-primary)] sm:text-6xl lg:text-[72px]">
               Every bug fixed. Every diff{" "}
               <span className="italic text-[var(--accent)]">verified</span> before
               commit.

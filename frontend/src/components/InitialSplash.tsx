@@ -8,14 +8,13 @@ export function InitialSplash() {
 
   useEffect(() => {
     const started = performance.now();
-    const duration = 1800;
+    const duration = 2000;
     let rafId = 0;
     let exitTimer: ReturnType<typeof setTimeout> | undefined;
 
     const tick = (now: number) => {
       const elapsed = now - started;
       const t = Math.min(1, elapsed / duration);
-      // Ease-out cubic progression for natural deceleration
       const eased = 1 - Math.pow(1 - t, 3);
       setPercent(Math.round(eased * 100));
 
@@ -46,33 +45,32 @@ export function InitialSplash() {
           : "opacity-100"
       }`}
     >
-      <div className="w-full max-w-sm space-y-6 text-center">
-        {/* Monogram & Wordmark */}
-        <div className="flex flex-col items-center space-y-4">
-          <div className="flex h-14 w-14 items-center justify-center rounded-[14px] border-2 border-[#242320] bg-[#FDF9EE] font-display text-xl font-medium text-[#242320] shadow-[4px_4px_0px_0px_#A8441C]">
+      <div className="w-full max-w-2xl space-y-8 text-center">
+        <div className="flex flex-col items-center space-y-5">
+          <div className="flex h-16 w-16 items-center justify-center rounded-[16px] border-2 border-[#242320] bg-[#FDF9EE] font-display text-2xl font-medium text-[#242320] shadow-[6px_6px_0px_0px_#A8441C]">
             RP
           </div>
-          <div className="space-y-1">
-            <h2 className="font-display text-3xl font-normal tracking-[-0.02em] text-[#242320]">
-              RepoPilot AI
+          <div className="space-y-3">
+            <h2 className="font-display text-5xl sm:text-7xl font-normal leading-[1.02] tracking-[-0.025em] text-[#242320]">
+              RepoPilot <span className="italic text-[#A8441C]">AI</span>
             </h2>
-            <p className="text-xs text-[#4B463F]">
-              Verified code analysis and human-approved Pull Requests
+            <p className="mx-auto max-w-md text-base leading-[1.6] text-[#4B463F]">
+              Isolated defect analysis, sandbox verification, and human-approved Pull
+              Requests.
             </p>
           </div>
         </div>
 
-        {/* Hairline Editorial Progress Rule */}
-        <div className="space-y-2.5">
-          <div className="h-[3px] w-full overflow-hidden rounded-full bg-[#C2B8A2]/45">
+        <div className="mx-auto w-full max-w-md space-y-3">
+          <div className="h-1 w-full overflow-hidden rounded-full bg-[#C2B8A2]/50">
             <div
               className="h-full rounded-full bg-[#A8441C] transition-[width] duration-75"
               style={{ width: `${percent}%` }}
             />
           </div>
 
-          <div className="flex items-center justify-between font-mono text-[11px] text-[#6F685D] tabular-nums">
-            <span>Initializing workspace</span>
+          <div className="flex items-center justify-between font-mono text-xs uppercase tracking-[0.12em] text-[#6F685D] tabular-nums">
+            <span>Preparing workspace</span>
             <span>{String(percent).padStart(2, "0")}%</span>
           </div>
         </div>
@@ -81,7 +79,7 @@ export function InitialSplash() {
           <button
             type="button"
             onClick={() => setPhase("hidden")}
-            className="text-xs font-medium text-[#6F685D] underline-offset-4 transition-colors hover:text-[#242320] hover:underline"
+            className="rounded-full border border-[#C2B8A2] bg-[#FDF9EE] px-4 py-1.5 text-xs font-medium text-[#4B463F] transition hover:-translate-y-0.5 hover:border-[#242320] hover:text-[#242320]"
           >
             Skip Intro
           </button>
