@@ -23,7 +23,7 @@ describe("Landing page, diagram, and loading screen", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders hero, illustrations, and guarantees in LandingSection", () => {
+  it("renders hero, illustrations, agents, guarantees, and benchmarks in LandingSection", () => {
     render(<LandingSection />);
     expect(
       screen.getByText("Fix real defects without trusting unreviewed code."),
@@ -35,5 +35,8 @@ describe("Landing page, diagram, and loading screen", () => {
       screen.getByAltText(/sandbox container and hash lock/i),
     ).toBeInTheDocument();
     expect(screen.getByText("Hash-Bound Approval")).toBeInTheDocument();
+    expect(screen.getByText("Log Secret Redaction")).toBeInTheDocument();
+    expect(screen.getByText("Pagination Off-By-One")).toBeInTheDocument();
+    expect(screen.getByText("Parameterized SQL Query")).toBeInTheDocument();
   });
 });
