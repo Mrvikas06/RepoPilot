@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     api_port: int = 8000
     api_rate_limit_requests: int = 120
     api_rate_limit_window_seconds: int = 60
+    run_max_tokens: int = 200_000
+    run_max_cost_usd: float = 5.0
+    cost_per_1k_input_tokens: float = 0.001
+    cost_per_1k_output_tokens: float = 0.004
 
     def model_for(self, agent_name: str) -> str:
         """Return the configured model name for `agent_name`, falling back to default."""

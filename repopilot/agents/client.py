@@ -8,7 +8,12 @@ from typing import Any, Protocol, TypeVar
 from pydantic import BaseModel
 
 from repopilot.config import Settings
-from repopilot.errors import ConfigurationError, RepoPilotError, ValidationError
+from repopilot.errors import (
+    ConfigurationError,
+    CostLimitError,
+    RepoPilotError,
+    ValidationError,
+)
 
 TModel = TypeVar("TModel", bound=BaseModel)
 
@@ -27,6 +32,10 @@ class UsageTracker:
     """Accumulates per-agent and total token usage across model calls."""
 
     by_agent: dict[str, TokenUsage] = field(default_factory=dict)
+    max_total_tokens: int | None = None
+    max_cost_usd: float | None = None
+    input_cost_per_1k: float = 0.001
+    output_cost_per_1k: float = 0.004
 
     def record(self, agent_name: str, usage: TokenUsage) -> None:
         prev = self.by_agent.get(agent_name, TokenUsage())
@@ -35,6 +44,7 @@ class UsageTracker:
             output_tokens=prev.output_tokens + usage.output_tokens,
             total_tokens=prev.total_tokens + usage.total_tokens,
         )
+        self.check_budget()
 
     @property
     def total(self) -> TokenUsage:
@@ -43,6 +53,25 @@ class UsageTracker:
             output_tokens=sum(u.output_tokens for u in self.by_agent.values()),
             total_tokens=sum(u.total_tokens for u in self.by_agent.values()),
         )
+
+    @property
+    def estimated_cost_usd(self) -> float:
+        total = self.total
+        return (total.input_tokens / 1000.0) * self.input_cost_per_1k + (
+            total.output_tokens / 1000.0
+        ) * self.output_cost_per_1k
+
+    def check_budget(self) -> None:
+        """Raise CostLimitError if token or USD budget has been exceeded."""
+        total_tokens = self.total.total_tokens
+        if self.max_total_tokens and self.max_total_tokens > 0 and total_tokens > self.max_total_tokens:
+            raise CostLimitError(
+                f"Run exceeded token budget ({total_tokens} > {self.max_total_tokens})"
+            )
+        if self.max_cost_usd and self.max_cost_usd > 0 and self.estimated_cost_usd > self.max_cost_usd:
+            raise CostLimitError(
+                f"Run exceeded cost budget (${self.estimated_cost_usd:.4f} > ${self.max_cost_usd:.4f})"
+            )
 
 
 def _extract_usage(response: Any) -> TokenUsage:
@@ -113,7 +142,12 @@ class OpenAIModelClient:
         self._settings = settings
         self._sleep = sleep_fn
         self._retry_backoff = retry_backoff_seconds
-        self.usage = UsageTracker()
+        self.usage = UsageTracker(
+            max_total_tokens=settings.run_max_tokens,
+            max_cost_usd=settings.run_max_cost_usd,
+            input_cost_per_1k=settings.cost_per_1k_input_tokens,
+            output_cost_per_1k=settings.cost_per_1k_output_tokens,
+        )
         if sdk_client is not None:
             self._client = sdk_client
         else:
@@ -131,6 +165,7 @@ class OpenAIModelClient:
         schema: type[TModel],
     ) -> TModel:
         """Call OpenAI `responses.parse` with bounded retries on transient failures."""
+        self.usage.check_budget()
         max_attempts = max(1, self._settings.model_max_retries + 1)
         last_exc: Exception | None = None
         response: Any = None
@@ -182,10 +217,19 @@ class RecordedCall:
 class FakeModelClient:
     """Deterministic in-memory ModelClient for offline tests and fixtures."""
 
-    def __init__(self, responses: dict[str, BaseModel | Callable[[str], BaseModel]]) -> None:
+    def __init__(
+        self,
+        responses: dict[str, BaseModel | Callable[[str], BaseModel]],
+        *,
+        max_total_tokens: int | None = None,
+        max_cost_usd: float | None = None,
+    ) -> None:
         self._responses = responses
         self.calls: list[RecordedCall] = []
-        self.usage = UsageTracker()
+        self.usage = UsageTracker(
+            max_total_tokens=max_total_tokens,
+            max_cost_usd=max_cost_usd,
+        )
 
     def parse(
         self,
@@ -197,6 +241,7 @@ class FakeModelClient:
         schema: type[TModel],
     ) -> TModel:
         """Return the configured response for `agent_name` and validate its schema."""
+        self.usage.check_budget()
         self.calls.append(
             RecordedCall(
                 agent_name=agent_name,
