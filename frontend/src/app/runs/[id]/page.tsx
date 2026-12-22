@@ -25,6 +25,7 @@ import {
 } from "@/components/ChangeRequestForm";
 import { PullRequestBanner } from "@/components/PullRequestBanner";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { LoadingScreen } from "@/components/LoadingScreen";
 
 export default function RunDetailPage() {
   const params = useParams<{ id: string }>();
@@ -134,9 +135,10 @@ export default function RunDetailPage() {
 
   if (loading) {
     return (
-      <div className="panel p-6 text-sm text-[var(--text-secondary)]">
-        Loading run {runId}...
-      </div>
+      <LoadingScreen
+        title={`Loading run ${runId.slice(0, 8)}`}
+        subtitle="Restoring live progress, findings, diff, and verification gates."
+      />
     );
   }
 

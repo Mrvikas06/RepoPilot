@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { RunList } from "@/components/RunList";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { LoadingScreen } from "@/components/LoadingScreen";
 import { apiClient, ApiError } from "@/lib/api";
 import type { RunSummary } from "@/lib/types";
 
@@ -52,7 +53,12 @@ export default function DashboardPage() {
         </Link>
       </div>
 
-      {loading && <p className="text-sm text-[var(--text-muted)]">Loading runs...</p>}
+      {loading && (
+        <LoadingScreen
+          title="Loading execution runs"
+          subtitle="Fetching recent analysis, verification, and Pull Request history."
+        />
+      )}
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
       {!loading && !error && runs.length === 0 && (
         <EmptyState

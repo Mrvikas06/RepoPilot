@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { NewRunForm } from "@/components/NewRunForm";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { LoadingScreen } from "@/components/LoadingScreen";
 import { apiClient, ApiError } from "@/lib/api";
 import type { RepositoryItem } from "@/lib/types";
 
@@ -45,7 +46,12 @@ export default function RepositoriesPage() {
         </p>
       </div>
 
-      {loading && <p className="text-sm text-[var(--text-muted)]">Loading repositories...</p>}
+      {loading && (
+        <LoadingScreen
+          title="Loading repositories"
+          subtitle="Checking authorized GitHub App installations."
+        />
+      )}
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
 
       {!loading && !error && repos.length === 0 && (
