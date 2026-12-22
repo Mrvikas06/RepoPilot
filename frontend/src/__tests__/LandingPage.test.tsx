@@ -4,6 +4,13 @@ import { ArchitectureDiagram } from "../components/ArchitectureDiagram";
 import { LandingSection } from "../components/LandingSection";
 import { LoadingScreen } from "../components/LoadingScreen";
 import { InitialSplash } from "../components/InitialSplash";
+import { Navbar } from "../components/Navbar";
+import { vi } from "vitest";
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
+  useRouter: () => ({ push: vi.fn() }),
+}));
 
 describe("Landing page, diagram, and loading screen", () => {
   it("renders loading screen with pipeline stages", () => {
@@ -37,6 +44,22 @@ describe("Landing page, diagram, and loading screen", () => {
     expect(
       screen.queryByRole("dialog", { name: /RepoPilot AI startup splash/i }),
     ).not.toBeInTheDocument();
+  });
+
+  it("renders redesigned Navbar with all tabs and mobile menu toggle", () => {
+    render(<Navbar />);
+    expect(screen.getByText("Overview")).toBeInTheDocument();
+    expect(screen.getByText("Architecture")).toBeInTheDocument();
+    expect(screen.getByText("Security")).toBeInTheDocument();
+    expect(screen.getByText("Benchmarks")).toBeInTheDocument();
+    expect(screen.getByText("Runs")).toBeInTheDocument();
+    expect(screen.getByText("Repositories")).toBeInTheDocument();
+    expect(screen.getByText("+ New Run")).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Toggle navigation menu" }),
+    );
+    expect(screen.getByRole("navigation", { name: "Mobile" })).toBeInTheDocument();
   });
 
   it("renders hero, illustrations, agents, guarantees, and benchmarks in LandingSection", () => {
