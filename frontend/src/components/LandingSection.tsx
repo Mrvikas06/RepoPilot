@@ -120,31 +120,30 @@ export function LandingSection() {
 
       <section className="panel card-ink-lift border-2 border-[var(--text-primary)] p-7 md:p-10">
         <div className="grid items-center gap-8 lg:grid-cols-[1.15fr_0.85fr]">
-          <div className="space-y-5">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-1 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--accent)]">
-              Human-Approved Autonomous Repair
-            </span>
-            <h1 className="font-display text-4xl leading-[1.04] tracking-[-0.03em] text-[var(--text-primary)] sm:text-5xl">
-              Fix real defects without trusting unreviewed code.
+          <div className="space-y-6">
+            <h1 className="font-display text-5xl leading-[1.01] tracking-[-0.03em] text-[var(--text-primary)] sm:text-6xl">
+              Every bug fixed. Every diff{" "}
+              <span className="italic text-[var(--accent)]">verified</span> before
+              commit.
             </h1>
-            <p className="max-w-xl text-base text-[var(--text-secondary)]">
-              RepoPilot AI isolates untrusted repositories, verifies fixes inside a
-              network-disabled sandbox, runs an independent skeptical review, and opens a
-              Pull Request only after you approve the exact diff.
+            <p className="max-w-lg text-base leading-relaxed text-[var(--text-secondary)]">
+              Inspect any repository inside an offline sandbox, review the split diff
+              and gate logs, and open a Pull Request only when the tree hash matches
+              your sign-off.
             </p>
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link href="/repos" className="btn-primary px-6 py-3 text-sm">
+            <div className="flex flex-wrap items-center gap-3.5 pt-1">
+              <Link href="/repos" className="btn-primary px-6 py-3.5 text-sm">
                 Start a New Run
               </Link>
-              <Link href="/login" className="btn-secondary px-5 py-3 text-sm">
+              <Link href="/login" className="btn-secondary px-5 py-3.5 text-sm">
                 Connect GitHub
               </Link>
-              <a
-                href="#runs"
-                className="px-3 py-2 text-sm font-medium text-[var(--accent)] hover:underline"
+              <Link
+                href="/runs"
+                className="px-3 py-2 font-mono text-xs uppercase tracking-wider text-[var(--text-muted)] transition-colors hover:text-[var(--accent)]"
               >
-                View Runs ↓
-              </a>
+                Recent Runs →
+              </Link>
             </div>
           </div>
 

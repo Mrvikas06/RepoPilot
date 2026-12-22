@@ -41,9 +41,12 @@ describe("Landing page, diagram, and loading screen", () => {
 
   it("renders hero, illustrations, agents, guarantees, and benchmarks in LandingSection", () => {
     render(<LandingSection />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      /Every bug fixed\. Every diff verified before commit\./i,
+    );
     expect(
-      screen.getByText("Fix real defects without trusting unreviewed code."),
-    ).toBeInTheDocument();
+      screen.queryByText(/HUMAN-APPROVED AUTONOMOUS REPAIR/i),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByAltText(/code inspection workbench/i),
     ).toBeInTheDocument();
