@@ -101,3 +101,65 @@ code, pre, .font-mono {
   transform: translateY(-2px);
   border-color: var(--text-primary);
 }
+
+.card-lift {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease-out;
+}
+
+.card-lift:hover {
+  transform: translate(-3px, -3px);
+  box-shadow: 6px 6px 0px 0px var(--accent);
+  border-color: var(--text-primary);
+}
+
+.card-ink-lift {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card-ink-lift:hover {
+  transform: translate(-3px, -3px);
+  box-shadow: 6px 6px 0px 0px var(--text-primary);
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes orbitSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sweepBar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 5s ease-in-out infinite;
+}
+
+.animate-orbit-slow {
+  animation: orbitSpin 12s linear infinite;
+}
+
+.animate-orbit-reverse {
+  animation: orbitSpin 8s linear infinite reverse;
+}
+
+.animate-sweep {
+  animation: sweepBar 1.8s ease-in-out infinite;
+}
