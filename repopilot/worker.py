@@ -4,8 +4,10 @@ import json
 import queue
 import threading
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from repopilot.models.entities import AuditEventRecord, ExecutionRun, FindingRecord
@@ -105,8 +107,44 @@ class RunWorker:
                 )
             session.commit()
 
+    def recover_stuck_runs(
+        self,
+        *,
+        stale_after_seconds: float = 300.0,
+        now: datetime | None = None,
+    ) -> list[str]:
+        """Mark stale RUNNING jobs as FAILED so repositories do not stay locked."""
+        current = now or datetime.now(UTC)
+        cutoff = current - timedelta(seconds=stale_after_seconds)
+        recovered: list[str] = []
+
+        with self._session_factory() as session:
+            running = session.scalars(
+                select(ExecutionRun).where(ExecutionRun.status == "RUNNING")
+            ).all()
+            for run in running:
+                updated = run.updated_at
+                if updated.tzinfo is None:
+                    updated = updated.replace(tzinfo=UTC)
+                if updated <= cutoff:
+                    run.status = "FAILED"
+                    run.error_message = "Recovered stuck background job after timeout"
+                    session.add(
+                        AuditEventRecord(
+                            run_id=run.id,
+                            event_type="RUN_RECOVERED",
+                            detail="Marked stale RUNNING job as FAILED",
+                        )
+                    )
+                    recovered.append(run.id)
+            if recovered:
+                session.commit()
+
+        return recovered
+
     def start(self) -> None:
-        """Start the background worker thread."""
+        """Recover stuck jobs and start the background worker thread."""
+        self.recover_stuck_runs()
         if self._thread is not None and self._thread.is_alive():
             return
         self._stop_event.clear()
