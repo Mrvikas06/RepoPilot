@@ -28,6 +28,18 @@ class RunWorker:
         self._queue: queue.Queue[tuple[str, dict[str, Any]]] = queue.Queue()
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
+        self._cancelled: set[str] = set()
+        self._cancel_lock = threading.Lock()
+
+    def cancel(self, run_id: str) -> None:
+        """Mark a run ID as cancelled so queued or in-flight work does not commit state."""
+        with self._cancel_lock:
+            self._cancelled.add(run_id)
+
+    def is_cancelled(self, run_id: str) -> bool:
+        """Return True if `run_id` has been cancelled."""
+        with self._cancel_lock:
+            return run_id in self._cancelled
 
     def enqueue(self, run_id: str, payload: dict[str, Any]) -> None:
         """Enqueue a run ID and its input payload for asynchronous execution."""
@@ -49,7 +61,7 @@ class RunWorker:
     def _execute_job(self, run_id: str, payload: dict[str, Any]) -> None:
         with self._session_factory() as session:
             run = session.get(ExecutionRun, run_id)
-            if run is None:
+            if run is None or run.status == "CANCELLED" or self.is_cancelled(run_id):
                 return
             run.status = "RUNNING"
             session.add(AuditEventRecord(run_id=run_id, event_type="RUN_STARTED"))
@@ -71,7 +83,7 @@ class RunWorker:
 
         with self._session_factory() as session:
             run = session.get(ExecutionRun, run_id)
-            if run is None:
+            if run is None or run.status == "CANCELLED" or self.is_cancelled(run_id):
                 return
 
             if "__interrupt__" in out:

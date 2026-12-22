@@ -380,3 +380,39 @@ def reject_run(
 
     session.refresh(run)
     return _serialize_run(run)
+
+
+TERMINAL_RUN_STATUSES = ("COMPLETED", "FAILED", "REJECTED")
+
+
+@router.post("/{run_id}/cancel")
+def cancel_run(
+    run_id: str,
+    request: Request,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_db_session)],
+) -> dict[str, Any]:
+    """Safely cancel a queued, running, or awaiting-approval execution run."""
+    run = get_owned_run(session, run_id, user)
+    if run.status == "CANCELLED":
+        return _serialize_run(run)
+    if run.status in TERMINAL_RUN_STATUSES:
+        raise ConflictError(f"Cannot cancel run in terminal status {run.status}")
+
+    run.status = "CANCELLED"
+    session.add(
+        AuditEventRecord(
+            run_id=run.id,
+            user_id=user.id,
+            event_type="RUN_CANCELLED",
+            detail=f"Cancelled by {user.username}",
+        )
+    )
+    session.commit()
+
+    worker = getattr(request.app.state, "worker", None)
+    if worker is not None:
+        worker.cancel(run.id)
+
+    session.refresh(run)
+    return _serialize_run(run)
