@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { apiClient } from "@/lib/api";
 import { ScrollProgressBar } from "@/components/MotionPrimitives";
+import { InitialSplash } from "@/components/InitialSplash";
 import type { UserProfile } from "@/lib/types";
 
 const NAV_ITEMS = [
@@ -45,6 +46,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <InitialSplash />
       <ScrollProgressBar />
       <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md">
         <div className="mx-auto flex min-h-16 max-w-[1480px] flex-wrap items-center justify-between gap-3 px-6 lg:px-10 py-2">
