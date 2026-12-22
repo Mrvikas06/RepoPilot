@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from repopilot.approval.gate import validate_approval_decision
 from repopilot.auth import get_current_user, get_owned_repository, get_owned_run
 from repopilot.db import get_db_session
-from repopilot.errors import ApprovalError, ValidationError
+from repopilot.errors import ApprovalError, ConflictError, ValidationError
 from repopilot.models.entities import (
     ApprovalRecord,
     AuditEventRecord,
@@ -93,6 +93,9 @@ def _find_existing_approval(
     ).first()
 
 
+ACTIVE_RUN_STATUSES = ("QUEUED", "RUNNING", "AWAITING_APPROVAL")
+
+
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_run(
     body: CreateRunRequest,
@@ -102,6 +105,16 @@ def create_run(
 ) -> dict[str, Any]:
     """Create a new queued execution run for an owned repository."""
     repo = get_owned_repository(session, body.repository_id, user)
+    existing = session.scalars(
+        select(ExecutionRun).where(
+            ExecutionRun.repository_id == repo.id,
+            ExecutionRun.status.in_(ACTIVE_RUN_STATUSES),
+        )
+    ).first()
+    if existing is not None:
+        raise ConflictError(
+            f"Repository {repo.full_name} already has an active run ({existing.id})"
+        )
     run = ExecutionRun(user_id=user.id, repository_id=repo.id, status="QUEUED")
     session.add(run)
     session.flush()

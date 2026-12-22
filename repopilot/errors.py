@@ -90,3 +90,10 @@ class CostLimitError(RepoPilotError):
 
     code = "cost_limit_exceeded"
     status_code = 429
+
+
+class ConflictError(RepoPilotError):
+    """Raised when a resource state conflicts with an active operation."""
+
+    code = "conflict"
+    status_code = 409
