@@ -47,16 +47,19 @@ function rand(min: number, max: number): number {
 
 function buildRandomizedEmblems(): FloatingEmblem[] {
   const items: FloatingEmblem[] = [];
-  const total = 10;
+  const total = 12;
   for (let i = 0; i < total; i += 1) {
     const side = i % 2 === 0 ? "left" : "right";
-    const kind = EMBLEM_POOL[Math.floor(Math.random() * EMBLEM_POOL.length)];
+    const kind: EmblemKind =
+      i < 2
+        ? "octocat"
+        : EMBLEM_POOL[Math.floor(Math.random() * EMBLEM_POOL.length)];
     items.push({
       id: `emblem-${i}-${kind}`,
       kind,
       side,
-      topPct: 8 + Math.floor(i / 2) * 18 + rand(-4, 4),
-      offsetPx: Math.round(rand(14, 48)),
+      topPct: 8 + Math.floor(i / 2) * 15 + rand(-3, 3),
+      offsetPx: Math.round(rand(14, 46)),
       durationSec: Number(rand(9, 17).toFixed(1)),
       delaySec: Number(rand(-8, 0).toFixed(1)),
       dx1: Math.round(rand(-18, 22)),
@@ -66,7 +69,7 @@ function buildRandomizedEmblems(): FloatingEmblem[] {
       rotA: Math.round(rand(-14, 14)),
       rotB: Math.round(rand(-16, 16)),
       rotC: Math.round(rand(-12, 12)),
-      scale: Number(rand(0.85, 1.12).toFixed(2)),
+      scale: Number(rand(0.85, 1.15).toFixed(2)),
     });
   }
   return items;
