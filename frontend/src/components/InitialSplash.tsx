@@ -7,6 +7,14 @@ export function InitialSplash() {
   const [percent, setPercent] = useState(0);
 
   useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("nosplash") === "1"
+    ) {
+      setPhase("hidden");
+      return;
+    }
+
     const started = performance.now();
     const duration = 2000;
     let rafId = 0;

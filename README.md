@@ -102,6 +102,32 @@ npm test
 npm run build
 ```
 
+### Interface Screenshots
+
+#### Startup Loading Screen
+![Startup Loading Screen](screenshots/splash.png)
+
+#### Overview & Hero
+![Overview](screenshots/overview.png)
+
+#### Architecture & 8-Stage Flow Diagram
+![Architecture](screenshots/architecture.png)
+
+#### Security Model & Isolation Flags
+![Security](screenshots/security.png)
+
+#### Defect Benchmarks
+![Benchmarks](screenshots/benchmarks.png)
+
+#### Execution Runs
+![Runs](screenshots/runs.png)
+
+#### Authorized Repositories
+![Repositories](screenshots/repos.png)
+
+#### GitHub Sign In
+![Login](screenshots/login.png)
+
 ### Defect Benchmarks
 
 Run the baseline benchmark scoring script:
