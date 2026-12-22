@@ -11,6 +11,7 @@ from repopilot.config import Settings, get_settings
 from repopilot.db import create_db_engine, create_session_factory
 from repopilot.errors import RepoPilotError
 from repopilot.logging import configure_logging
+from repopilot.rate_limit import SlidingWindowRateLimiter
 from repopilot.routes import auth, health, runs
 
 
@@ -36,6 +37,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.settings = resolved
     application.state.engine = engine
     application.state.session_factory = session_factory
+    application.state.rate_limiter = SlidingWindowRateLimiter(
+        max_requests=resolved.api_rate_limit_requests,
+        window_seconds=resolved.api_rate_limit_window_seconds,
+    )
+
+    @application.middleware("http")
+    async def enforce_rate_limit(request: Request, call_next):  # type: ignore[no-untyped-def]
+        if request.url.path == "/health":
+            return await call_next(request)
+        client_host = request.client.host if request.client else "unknown"
+        session_cookie = request.cookies.get("repopilot_session", "")
+        key = f"session:{session_cookie[:16]}" if session_cookie else f"ip:{client_host}"
+        allowed, remaining, retry_after = application.state.rate_limiter.check(key)
+        if not allowed:
+            return JSONResponse(
+                status_code=429,
+                content={"error": "rate_limit_exceeded", "detail": "API rate limit exceeded"},
+                headers={"Retry-After": str(retry_after)},
+            )
+        response = await call_next(request)
+        response.headers["X-RateLimit-Remaining"] = str(remaining)
+        return response
 
     @application.exception_handler(RepoPilotError)
     async def handle_repopilot_error(_request: Request, exc: RepoPilotError) -> JSONResponse:

@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     session_secret: str = "dev-insecure-session-secret-change-me"
     api_host: str = "0.0.0.0"
     api_port: int = 8000
+    api_rate_limit_requests: int = 120
+    api_rate_limit_window_seconds: int = 60
 
     def model_for(self, agent_name: str) -> str:
         """Return the configured model name for `agent_name`, falling back to default."""

@@ -76,3 +76,17 @@ class DatabaseError(RepoPilotError):
 
     code = "database_error"
     status_code = 503
+
+
+class RateLimitError(RepoPilotError):
+    """Raised when a client exceeds the API rate limit."""
+
+    code = "rate_limit_exceeded"
+    status_code = 429
+
+
+class CostLimitError(RepoPilotError):
+    """Raised when a run exceeds its configured token or cost budget."""
+
+    code = "cost_limit_exceeded"
+    status_code = 429
