@@ -63,7 +63,7 @@ const STAGES: StageDetail[] = [
     title: "Reviewer",
     role: "LLM · Skeptical",
     summary:
-      "Audits the unified diff and gate outputs for regressions or weakened tests.",
+      "Audits the unified diff and gate outputs for regressions or weakened test assertions.",
     guarantee: "Critical issues block approval and trigger bounded repair.",
   },
   {
@@ -95,15 +95,103 @@ export function ArchitectureDiagram() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--accent)]">
-            Pipeline Architecture
+            LangGraph Flow Diagram
           </p>
           <h2 className="mt-1 text-2xl md:text-3xl font-normal text-[var(--text-primary)]">
             Eight deterministic stages from untrusted repo to Pull Request
           </h2>
         </div>
         <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-          Click any stage to inspect
+          Click any node or card to inspect
         </span>
+      </div>
+
+      <div className="overflow-x-auto rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4">
+        <svg
+          viewBox="0 0 1120 190"
+          className="min-w-[820px] w-full h-auto"
+          role="img"
+          aria-label="RepoPilot AI 8-stage LangGraph flow diagram with bounded repair loop"
+        >
+          {/* Main forward flow connectors */}
+          {STAGES.slice(0, -1).map((stage, idx) => {
+            const x1 = 70 + idx * 138 + 48;
+            const x2 = 70 + (idx + 1) * 138 - 48;
+            return (
+              <line
+                key={`edge-${stage.id}`}
+                x1={x1}
+                y1={72}
+                x2={x2}
+                y2={72}
+                stroke="#A8441C"
+                strokeWidth="2"
+                className="animate-dash-flow"
+              />
+            );
+          })}
+
+          {/* Bounded repair loop back-edge from Reviewer (idx 5) to Engineer (idx 3) */}
+          <path
+            d="M 760 104 C 760 162, 484 162, 484 104"
+            fill="none"
+            stroke="#242320"
+            strokeWidth="1.75"
+            className="animate-dash-flow"
+          />
+          <text
+            x="622"
+            y="168"
+            textAnchor="middle"
+            className="fill-[#6F685D] font-mono text-[10px]"
+          >
+            BOUNDED REPAIR LOOP (MAX ATTEMPTS)
+          </text>
+
+          {/* Nodes */}
+          {STAGES.map((stage, idx) => {
+            const cx = 70 + idx * 138;
+            const selected = stage.id === activeId;
+            return (
+              <g
+                key={stage.id}
+                onClick={() => setActiveId(stage.id)}
+                className="cursor-pointer"
+              >
+                <rect
+                  x={cx - 48}
+                  y={40}
+                  width={96}
+                  height={64}
+                  rx={14}
+                  fill={selected ? "#242320" : "#FDF9EE"}
+                  stroke={selected ? "#A8441C" : "#C2B8A2"}
+                  strokeWidth={selected ? 2.5 : 1.5}
+                />
+                <text
+                  x={cx}
+                  y={61}
+                  textAnchor="middle"
+                  className={`font-mono text-[10px] ${
+                    selected ? "fill-[#F0A27C]" : "fill-[#A8441C]"
+                  }`}
+                >
+                  {stage.step}
+                </text>
+                <text
+                  x={cx}
+                  y={81}
+                  textAnchor="middle"
+                  className={`text-[11px] font-semibold ${
+                    selected ? "fill-[#FDF9EE]" : "fill-[#242320]"
+                  }`}
+                >
+                  {stage.title}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
