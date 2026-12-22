@@ -39,13 +39,13 @@ export default function RepositoriesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-slate-100">Repositories</h1>
-        <p className="mt-1 text-sm text-slate-400">
+        <h1 className="text-3xl font-normal text-[var(--text-primary)]">Repositories</h1>
+        <p className="mt-1 text-sm text-[var(--text-secondary)]">
           Select an authorized GitHub repository to start an analysis and repair run.
         </p>
       </div>
 
-      {loading && <p className="text-sm text-slate-400">Loading repositories...</p>}
+      {loading && <p className="text-sm text-[var(--text-muted)]">Loading repositories...</p>}
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
 
       {!loading && !error && repos.length === 0 && (
@@ -65,14 +65,14 @@ export default function RepositoriesPage() {
                   key={repo.id}
                   type="button"
                   onClick={() => setSelectedId(repo.id)}
-                  className={`panel p-4 text-left transition ${
+                  className={`panel p-5 text-left transition ${
                     selected
-                      ? "border-blue-500 bg-blue-500/10"
-                      : "hover:border-slate-600"
+                      ? "border-2 border-[var(--accent)] bg-[var(--bg-elevated)]"
+                      : "hover:-translate-y-0.5 hover:border-[var(--text-primary)]"
                   }`}
                 >
-                  <div className="font-medium text-slate-100">{repo.full_name}</div>
-                  <div className="mt-1 text-xs text-slate-400">
+                  <div className="font-medium text-[var(--text-primary)]">{repo.full_name}</div>
+                  <div className="mt-1 text-xs text-[var(--text-muted)]">
                     Default branch: <span className="font-mono">{repo.default_branch}</span> ·
                     Installation #{repo.installation_id}
                   </div>

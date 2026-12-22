@@ -37,12 +37,12 @@ export function NewRunForm({ repository }: { repository: RepositoryItem }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="panel space-y-4 p-6">
+    <form onSubmit={handleSubmit} className="panel space-y-5 p-6">
       <div>
-        <h2 className="text-base font-semibold text-slate-100">
+        <h2 className="text-xl font-normal text-[var(--text-primary)]">
           Start Run on {repository.full_name}
         </h2>
-        <p className="mt-1 text-xs text-slate-400">
+        <p className="mt-1 text-xs text-[var(--text-secondary)]">
           Verification commands run in a network-disabled sandbox copy.
         </p>
       </div>
@@ -50,7 +50,7 @@ export function NewRunForm({ repository }: { repository: RepositoryItem }) {
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
 
       <div>
-        <label className="block text-xs font-medium text-slate-300" htmlFor="test-cmd">
+        <label className="block text-xs font-semibold text-[var(--text-primary)]" htmlFor="test-cmd">
           Verification Command
         </label>
         <input
@@ -58,13 +58,13 @@ export function NewRunForm({ repository }: { repository: RepositoryItem }) {
           type="text"
           value={testCommand}
           onChange={(e) => setTestCommand(e.target.value)}
-          className="mt-1 w-full rounded-md border border-slate-700 bg-[#0b0f17] px-3 py-2 font-mono text-xs text-slate-100 focus:border-blue-500 focus:outline-none"
+          className="mt-1.5 w-full rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
         />
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
         <div>
-          <label className="block text-xs font-medium text-slate-300" htmlFor="sandbox-img">
+          <label className="block text-xs font-semibold text-[var(--text-primary)]" htmlFor="sandbox-img">
             Sandbox Docker Image
           </label>
           <input
@@ -72,11 +72,11 @@ export function NewRunForm({ repository }: { repository: RepositoryItem }) {
             type="text"
             value={image}
             onChange={(e) => setImage(e.target.value)}
-            className="mt-1 w-full rounded-md border border-slate-700 bg-[#0b0f17] px-3 py-2 font-mono text-xs text-slate-100 focus:border-blue-500 focus:outline-none"
+            className="mt-1.5 w-full rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-slate-300" htmlFor="ws-path">
+          <label className="block text-xs font-semibold text-[var(--text-primary)]" htmlFor="ws-path">
             Local Clone Path (optional)
           </label>
           <input
@@ -85,7 +85,7 @@ export function NewRunForm({ repository }: { repository: RepositoryItem }) {
             value={workspace}
             onChange={(e) => setWorkspace(e.target.value)}
             placeholder="/path/to/clean-clone"
-            className="mt-1 w-full rounded-md border border-slate-700 bg-[#0b0f17] px-3 py-2 font-mono text-xs text-slate-100 focus:border-blue-500 focus:outline-none"
+            className="mt-1.5 w-full rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
           />
         </div>
       </div>
@@ -93,7 +93,7 @@ export function NewRunForm({ repository }: { repository: RepositoryItem }) {
       <button
         type="submit"
         disabled={submitting}
-        className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500 disabled:opacity-50"
+        className="btn-primary px-5 py-2.5 text-sm disabled:opacity-30"
       >
         {submitting ? "Starting Run..." : "Start Analysis & Repair"}
       </button>

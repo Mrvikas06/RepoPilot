@@ -35,22 +35,24 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold text-slate-100">Execution Runs</h1>
-          <p className="mt-1 text-sm text-slate-400">
+          <h1 className="text-3xl font-normal text-[var(--text-primary)]">
+            Execution Runs
+          </h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
             Track analysis, sandbox verification, and approval status across repositories.
           </p>
         </div>
         <Link
           href="/repos"
-          className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500"
+          className="btn-primary px-5 py-2.5 text-sm"
         >
           New Run
         </Link>
       </div>
 
-      {loading && <p className="text-sm text-slate-400">Loading runs...</p>}
+      {loading && <p className="text-sm text-[var(--text-muted)]">Loading runs...</p>}
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
       {!loading && !error && runs.length === 0 && (
         <EmptyState

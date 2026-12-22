@@ -21,15 +21,15 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-[75vh] items-center justify-center px-4">
-      <div className="panel w-full max-w-md p-8">
-        <p className="text-xs font-semibold uppercase tracking-widest text-blue-400">
+    <div className="flex min-h-[70vh] items-center justify-center px-4">
+      <div className="panel w-full max-w-md border-2 border-[var(--text-primary)] p-8">
+        <p className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--accent)]">
           RepoPilot AI
         </p>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-100">
+        <h1 className="mt-2 text-3xl font-normal text-[var(--text-primary)]">
           Sign in with GitHub
         </h1>
-        <p className="mt-2 text-sm text-slate-400">
+        <p className="mt-3 text-sm text-[var(--text-secondary)]">
           Authorize repository access to analyze defects, run sandboxed verification, and
           approve Pull Requests.
         </p>
@@ -44,7 +44,7 @@ export default function LoginPage() {
           type="button"
           onClick={handleGitHubLogin}
           disabled={loading}
-          className="mt-6 w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-500 disabled:opacity-50"
+          className="btn-primary mt-6 w-full px-5 py-3 text-sm disabled:opacity-30"
         >
           {loading ? "Redirecting to GitHub..." : "Continue with GitHub"}
         </button>

@@ -40,10 +40,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <header className="border-b border-slate-800 bg-[#0e1420]">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-          <div className="flex items-center gap-6">
-            <Link href="/" className="text-sm font-semibold tracking-tight text-slate-100">
+      <header className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 backdrop-blur-sm">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
+          <div className="flex items-center gap-8">
+            <Link
+              href="/"
+              className="font-display text-lg font-medium tracking-tight text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors"
+            >
               RepoPilot AI
             </Link>
             <nav aria-label="Primary" className="flex items-center gap-2">
@@ -54,10 +57,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`rounded-md px-3 py-1.5 text-sm transition ${
+                    className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
                       active
-                        ? "bg-slate-800 text-white"
-                        : "text-slate-400 hover:bg-slate-800/50 hover:text-slate-200"
+                        ? "bg-[var(--text-primary)] text-white"
+                        : "text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
                     }`}
                   >
                     {item.label}
@@ -69,11 +72,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-3">
             {user ? (
               <>
-                <span className="text-xs text-slate-300">{user.username}</span>
+                <span className="font-mono text-xs uppercase tracking-wider text-[var(--text-secondary)]">
+                  {user.username}
+                </span>
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="rounded-md border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-800"
+                  className="btn-secondary px-3 py-1.5 text-xs"
                 >
                   Sign out
                 </button>
@@ -81,7 +86,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             ) : (
               <Link
                 href="/login"
-                className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-500"
+                className="btn-primary px-4 py-2 text-xs"
               >
                 Sign in
               </Link>
@@ -89,7 +94,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">{children}</main>
+      <footer className="border-t border-[var(--border-subtle)] bg-[#242320] text-[#F7F1E3]">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-6 text-xs">
+          <span className="font-display text-sm text-[#F6EBC8]">RepoPilot AI</span>
+          <span className="text-[#C2B8A2]">
+            Untrusted repo isolation · Hash-bound human approval
+          </span>
+        </div>
+      </footer>
     </div>
   );
 }
