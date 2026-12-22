@@ -160,15 +160,14 @@ export function LandingSection() {
           {HERO_STATS.map((stat) => (
             <div
               key={stat.label}
-              className="panel-elevated card-lift p-4"
+              className="panel-elevated card-lift p-5"
             >
               <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
                 {stat.label}
               </p>
-              <p className="mt-1 font-display text-2xl text-[var(--text-primary)]">
+              <p className="mt-1.5 font-display text-2xl text-[var(--text-primary)]">
                 {stat.value}
               </p>
-              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{stat.note}</p>
             </div>
           ))}
         </div>
@@ -180,21 +179,18 @@ export function LandingSection() {
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             {AGENT_CARDS.map((agent, idx) => (
-              <div key={agent.name} className="panel card-crazy p-5 space-y-2">
+              <div key={agent.name} className="panel card-crazy p-6 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] text-[var(--accent)]">
+                  <span className="font-mono text-xs font-semibold text-[var(--accent)]">
                     0{idx + 1}
                   </span>
                   <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-0.5 font-mono text-[10px] uppercase text-[var(--text-secondary)]">
                     {agent.tag}
                   </span>
                 </div>
-                <h3 className="font-display text-lg font-medium text-[var(--text-primary)]">
+                <h3 className="font-display text-xl font-normal text-[var(--text-primary)]">
                   {agent.name}
                 </h3>
-                <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-                  {agent.desc}
-                </p>
               </div>
             ))}
           </div>
@@ -222,14 +218,14 @@ export function LandingSection() {
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              {GUARANTEES.map((item) => (
-                <div key={item.title} className="panel card-crazy p-5">
-                  <h3 className="font-display text-lg font-medium text-[var(--text-primary)]">
+              {GUARANTEES.map((item, idx) => (
+                <div key={item.title} className="panel card-crazy p-6 space-y-2">
+                  <span className="font-mono text-xs font-semibold text-[var(--accent)]">
+                    0{idx + 1}
+                  </span>
+                  <h3 className="font-display text-xl font-normal text-[var(--text-primary)]">
                     {item.title}
                   </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-                    {item.detail}
-                  </p>
                 </div>
               ))}
             </div>
@@ -255,7 +251,7 @@ export function LandingSection() {
 
           <div className="grid gap-4 md:grid-cols-3">
             {BENCHMARKS.map((bench) => (
-              <div key={bench.id} className="panel card-crazy p-5 space-y-2.5">
+              <div key={bench.id} className="panel card-crazy p-6 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="rounded-full border border-[#A8441C]/35 bg-[#A8441C]/10 px-2.5 py-0.5 font-mono text-[10px] uppercase text-[#A8441C]">
                     {bench.category}
@@ -264,12 +260,9 @@ export function LandingSection() {
                     {bench.baseline}
                   </span>
                 </div>
-                <h3 className="font-display text-lg font-medium text-[var(--text-primary)]">
+                <h3 className="font-display text-xl font-normal text-[var(--text-primary)]">
                   {bench.title}
                 </h3>
-                <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-                  {bench.detail}
-                </p>
               </div>
             ))}
           </div>

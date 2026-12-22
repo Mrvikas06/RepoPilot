@@ -194,7 +194,7 @@ export function ArchitectureDiagram() {
         </svg>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
         {STAGES.map((stage) => {
           const selected = stage.id === activeId;
           return (
@@ -202,26 +202,23 @@ export function ArchitectureDiagram() {
               key={stage.id}
               type="button"
               onClick={() => setActiveId(stage.id)}
-              className={`rounded-[16px] border p-4 text-left transition ${
+              className={`rounded-[18px] border p-5 text-left transition-all ${
                 selected
-                  ? "border-2 border-[var(--text-primary)] bg-[var(--bg-elevated)] shadow-[4px_4px_0px_0px_#A8441C] -translate-y-0.5"
+                  ? "border-2 border-[var(--text-primary)] bg-[var(--bg-elevated)] shadow-[5px_5px_0px_0px_#A8441C] -translate-y-0.5"
                   : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:-translate-y-0.5 hover:border-[var(--text-primary)]"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] font-medium text-[var(--accent)]">
+                <span className="font-mono text-xs font-semibold text-[var(--accent)]">
                   {stage.step}
                 </span>
-                <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
                   {stage.role.split("·")[0].trim()}
                 </span>
               </div>
-              <div className="mt-1.5 font-display text-lg font-medium text-[var(--text-primary)]">
+              <div className="mt-3 font-display text-xl font-normal text-[var(--text-primary)]">
                 {stage.title}
               </div>
-              <p className="mt-1 text-xs text-[var(--text-secondary)] line-clamp-2">
-                {stage.summary}
-              </p>
             </button>
           );
         })}
