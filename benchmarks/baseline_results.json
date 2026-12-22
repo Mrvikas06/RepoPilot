@@ -1,0 +1,31 @@
+{
+  "total": 3,
+  "failing_baseline": 3,
+  "passing_baseline": 0,
+  "results": [
+    {
+      "id": "off_by_one",
+      "category": "bug",
+      "path": "benchmarks/repos/off_by_one",
+      "status": "failed",
+      "exit_code": 1,
+      "duration_seconds": 1.845
+    },
+    {
+      "id": "null_guard",
+      "category": "bug",
+      "path": "benchmarks/repos/null_guard",
+      "status": "failed",
+      "exit_code": 1,
+      "duration_seconds": 1.337
+    },
+    {
+      "id": "sql_injection",
+      "category": "security",
+      "path": "benchmarks/repos/sql_injection",
+      "status": "failed",
+      "exit_code": 1,
+      "duration_seconds": 1.346
+    }
+  ]
+}
