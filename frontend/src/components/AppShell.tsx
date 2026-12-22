@@ -5,10 +5,15 @@ import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { apiClient } from "@/lib/api";
+import { ScrollProgressBar } from "@/components/MotionPrimitives";
 import type { UserProfile } from "@/lib/types";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Runs" },
+  { href: "/", label: "Overview" },
+  { href: "/#architecture", label: "Architecture" },
+  { href: "/#security", label: "Security" },
+  { href: "/#benchmarks", label: "Benchmarks" },
+  { href: "/#runs", label: "Runs" },
   { href: "/repos", label: "Repositories" },
 ];
 
@@ -40,24 +45,27 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <header className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 backdrop-blur-sm">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
-          <div className="flex items-center gap-8">
+      <ScrollProgressBar />
+      <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md">
+        <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-2">
+          <div className="flex flex-wrap items-center gap-6">
             <Link
               href="/"
               className="font-display text-lg font-medium tracking-tight text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors"
             >
               RepoPilot AI
             </Link>
-            <nav aria-label="Primary" className="flex items-center gap-2">
+            <nav aria-label="Primary" className="flex flex-wrap items-center gap-1.5">
               {NAV_ITEMS.map((item) => {
                 const active =
-                  item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                  item.href === "/"
+                    ? pathname === "/"
+                    : !item.href.includes("#") && pathname.startsWith(item.href);
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
+                    className={`rounded-full px-3 py-1.5 text-xs font-medium transition-transform hover:-translate-y-0.5 ${
                       active
                         ? "bg-[var(--text-primary)] text-white"
                         : "text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
@@ -96,11 +104,27 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">{children}</main>
       <footer className="border-t border-[var(--border-subtle)] bg-[#242320] text-[#F7F1E3]">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-6 text-xs">
-          <span className="font-display text-sm text-[#F6EBC8]">RepoPilot AI</span>
-          <span className="text-[#C2B8A2]">
-            Untrusted repo isolation · Hash-bound human approval
-          </span>
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-7 text-xs">
+          <div className="space-y-1">
+            <span className="font-display text-base text-[#F6EBC8]">RepoPilot AI</span>
+            <p className="text-[#C2B8A2]">
+              Untrusted repo isolation · Hash-bound human approval
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-4 text-[#F6EBC8]">
+            <Link href="/#architecture" className="hover:text-[#F0A27C] transition-colors">
+              Architecture
+            </Link>
+            <Link href="/#security" className="hover:text-[#F0A27C] transition-colors">
+              Security
+            </Link>
+            <Link href="/#benchmarks" className="hover:text-[#F0A27C] transition-colors">
+              Benchmarks
+            </Link>
+            <Link href="/repos" className="hover:text-[#F0A27C] transition-colors">
+              Repositories
+            </Link>
+          </div>
         </div>
       </footer>
     </div>
