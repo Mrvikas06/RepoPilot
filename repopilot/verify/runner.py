@@ -26,6 +26,7 @@ class SandboxConfig:
     drop_privileges: bool = True
     user: str | None = None
     container_name: str | None = None
+    runtime: str | None = None
 
 
 def _default_container_user() -> str:
@@ -43,6 +44,8 @@ def build_docker_command(
 ) -> list[str]:
     """Build a Docker run command with network, resource, and privilege isolation."""
     cmd = ["docker", "run", "--rm"]
+    if config.runtime:
+        cmd.append(f"--runtime={config.runtime}")
     if config.container_name:
         cmd.append(f"--name={config.container_name}")
     if config.network_disabled:

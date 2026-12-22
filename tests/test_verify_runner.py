@@ -4,6 +4,8 @@ import subprocess
 from pathlib import Path
 
 from repopilot.verify.runner import (
+    SandboxConfig,
+    build_docker_command,
     find_new_regressions,
     record_baseline_results,
     run_checks_on_copy,
@@ -142,3 +144,17 @@ def test_record_baseline_results_and_detect_regressions(tmp_path: Path) -> None:
     after = run_checks_on_copy(tmp_path, {"tests": "pytest -q"}, runner=fail_runner)
     assert baseline["tests"].status == "passed"
     assert find_new_regressions(baseline, after) == ["tests"]
+
+
+def test_build_docker_command_supports_gvisor_runtime(tmp_path: Path) -> None:
+    default_cmd = build_docker_command(
+        tmp_path, "pytest -q", SandboxConfig(image="repopilot-sandbox:latest")
+    )
+    assert not any(arg.startswith("--runtime=") for arg in default_cmd)
+
+    gvisor_cmd = build_docker_command(
+        tmp_path,
+        "pytest -q",
+        SandboxConfig(image="repopilot-sandbox:latest", runtime="runsc"),
+    )
+    assert "--runtime=runsc" in gvisor_cmd

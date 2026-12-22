@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     run_max_cost_usd: float = 5.0
     cost_per_1k_input_tokens: float = 0.001
     cost_per_1k_output_tokens: float = 0.004
+    sandbox_runtime: str | None = None
 
     def model_for(self, agent_name: str) -> str:
         """Return the configured model name for `agent_name`, falling back to default."""
