@@ -163,3 +163,50 @@ code, pre, .font-mono {
 .animate-sweep {
   animation: sweepBar 1.8s ease-in-out infinite;
 }
+
+@keyframes marqueeScroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes dashFlow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marqueeScroll 26s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+.animate-dash-flow {
+  stroke-dasharray: 8 6;
+  animation: dashFlow 1.2s linear infinite;
+}
+
+.card-crazy {
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease-out;
+}
+
+.card-crazy:hover {
+  transform: translate(-4px, -4px) rotate(-0.5deg);
+  box-shadow: 8px 8px 0px 0px #A8441C, 0px 14px 30px rgba(36, 35, 32, 0.14);
+  border-color: #242320;
+}
+
+.bg-editorial-grid {
+  background-image:
+    linear-gradient(to right, rgba(194, 184, 162, 0.18) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(194, 184, 162, 0.18) 1px, transparent 1px);
+  background-size: 48px 48px;
+}

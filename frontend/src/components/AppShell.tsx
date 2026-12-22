@@ -10,10 +10,10 @@ import type { UserProfile } from "@/lib/types";
 
 const NAV_ITEMS = [
   { href: "/", label: "Overview" },
-  { href: "/#architecture", label: "Architecture" },
-  { href: "/#security", label: "Security" },
-  { href: "/#benchmarks", label: "Benchmarks" },
-  { href: "/#runs", label: "Runs" },
+  { href: "/architecture", label: "Architecture" },
+  { href: "/security", label: "Security" },
+  { href: "/benchmarks", label: "Benchmarks" },
+  { href: "/runs", label: "Runs" },
   { href: "/repos", label: "Repositories" },
 ];
 
@@ -47,7 +47,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen flex flex-col">
       <ScrollProgressBar />
       <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md">
-        <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-2">
+        <div className="mx-auto flex min-h-16 max-w-[1480px] flex-wrap items-center justify-between gap-3 px-6 lg:px-10 py-2">
           <div className="flex flex-wrap items-center gap-6">
             <Link
               href="/"
@@ -58,16 +58,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             <nav aria-label="Primary" className="flex flex-wrap items-center gap-1.5">
               {NAV_ITEMS.map((item) => {
                 const active =
-                  item.href === "/"
-                    ? pathname === "/"
-                    : !item.href.includes("#") && pathname.startsWith(item.href);
+                  item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`rounded-full px-3 py-1.5 text-xs font-medium transition-transform hover:-translate-y-0.5 ${
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-all hover:-translate-y-0.5 ${
                       active
-                        ? "bg-[var(--text-primary)] text-white"
+                        ? "bg-[var(--text-primary)] text-white shadow-[2px_2px_0px_0px_#A8441C]"
                         : "text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
                     }`}
                   >
@@ -102,9 +100,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">{children}</main>
+      <main className="bg-editorial-grid mx-auto w-full max-w-[1480px] flex-1 px-6 lg:px-10 py-8">{children}</main>
       <footer className="border-t border-[var(--border-subtle)] bg-[#242320] text-[#F7F1E3]">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-7 text-xs">
+        <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-4 px-6 lg:px-10 py-7 text-xs">
           <div className="space-y-1">
             <span className="font-display text-base text-[#F6EBC8]">RepoPilot AI</span>
             <p className="text-[#C2B8A2]">
@@ -112,14 +110,17 @@ export function AppShell({ children }: { children: ReactNode }) {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-4 text-[#F6EBC8]">
-            <Link href="/#architecture" className="hover:text-[#F0A27C] transition-colors">
+            <Link href="/architecture" className="hover:text-[#F0A27C] transition-colors">
               Architecture
             </Link>
-            <Link href="/#security" className="hover:text-[#F0A27C] transition-colors">
+            <Link href="/security" className="hover:text-[#F0A27C] transition-colors">
               Security
             </Link>
-            <Link href="/#benchmarks" className="hover:text-[#F0A27C] transition-colors">
+            <Link href="/benchmarks" className="hover:text-[#F0A27C] transition-colors">
               Benchmarks
+            </Link>
+            <Link href="/runs" className="hover:text-[#F0A27C] transition-colors">
+              Runs
             </Link>
             <Link href="/repos" className="hover:text-[#F0A27C] transition-colors">
               Repositories
