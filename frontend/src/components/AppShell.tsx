@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { apiClient } from "@/lib/api";
 import { ScrollProgressBar } from "@/components/MotionPrimitives";
 import { InitialSplash } from "@/components/InitialSplash";
+import { BackgroundDecorations } from "@/components/BackgroundDecorations";
 import type { UserProfile } from "@/lib/types";
 
 const NAV_ITEMS = [
@@ -45,9 +46,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="relative min-h-screen flex flex-col">
       <InitialSplash />
       <ScrollProgressBar />
+      <BackgroundDecorations />
       <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md">
         <div className="mx-auto flex min-h-16 max-w-[1480px] flex-wrap items-center justify-between gap-3 px-6 lg:px-10 py-2">
           <div className="flex flex-wrap items-center gap-6">
@@ -102,8 +104,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-[1480px] flex-1 px-6 lg:px-10 py-8">{children}</main>
-      <footer className="border-t border-[var(--border-subtle)] bg-[#242320] text-[#F7F1E3]">
+      <main className="relative z-10 mx-auto w-full max-w-[1480px] flex-1 px-6 lg:px-10 py-8">{children}</main>
+      <footer className="relative z-10 border-t border-[var(--border-subtle)] bg-[#242320] text-[#F7F1E3]">
         <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-4 px-6 lg:px-10 py-7 text-xs">
           <div className="space-y-1">
             <span className="font-display text-base text-[#F6EBC8]">RepoPilot AI</span>
