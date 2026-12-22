@@ -93,9 +93,31 @@ const BENCHMARKS = [
   },
 ];
 
+const MARQUEE_ITEMS = [
+  "Untrusted <repo> Framing",
+  "Network-Disabled Sandbox",
+  "core.hooksPath=/dev/null",
+  "SHA-256 Tree Approval",
+  "gVisor runsc Ready",
+  "Secret Log Redaction",
+  "5-Agent LangGraph",
+  "Bounded Repair Loop",
+];
+
 export function LandingSection() {
   return (
     <div className="space-y-14">
+      <div className="overflow-hidden rounded-full border border-[var(--border-subtle)] bg-[#242320] py-2.5 text-[#F6EBC8] shadow-[4px_4px_0px_0px_#A8441C]">
+        <div className="animate-marquee gap-8 px-4 font-mono text-xs uppercase tracking-[0.15em]">
+          {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, idx) => (
+            <span key={`${item}-${idx}`} className="inline-flex items-center gap-3">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#BE5327]" />
+              {item}
+            </span>
+          ))}
+        </div>
+      </div>
+
       <section className="panel card-ink-lift border-2 border-[var(--text-primary)] p-7 md:p-10">
         <div className="grid items-center gap-8 lg:grid-cols-[1.15fr_0.85fr]">
           <div className="space-y-5">
@@ -159,7 +181,7 @@ export function LandingSection() {
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             {AGENT_CARDS.map((agent, idx) => (
-              <div key={agent.name} className="panel card-lift p-5 space-y-2">
+              <div key={agent.name} className="panel card-crazy p-5 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-[11px] text-[var(--accent)]">
                     0{idx + 1}
@@ -202,7 +224,7 @@ export function LandingSection() {
 
             <div className="grid gap-4 sm:grid-cols-2">
               {GUARANTEES.map((item) => (
-                <div key={item.title} className="panel card-lift p-5">
+                <div key={item.title} className="panel card-crazy p-5">
                   <h3 className="font-display text-lg font-medium text-[var(--text-primary)]">
                     {item.title}
                   </h3>
@@ -234,7 +256,7 @@ export function LandingSection() {
 
           <div className="grid gap-4 md:grid-cols-3">
             {BENCHMARKS.map((bench) => (
-              <div key={bench.id} className="panel card-lift p-5 space-y-2.5">
+              <div key={bench.id} className="panel card-crazy p-5 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="rounded-full border border-[#A8441C]/35 bg-[#A8441C]/10 px-2.5 py-0.5 font-mono text-[10px] uppercase text-[#A8441C]">
                     {bench.category}

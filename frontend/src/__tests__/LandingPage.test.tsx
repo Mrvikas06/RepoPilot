@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ArchitectureDiagram } from "../components/ArchitectureDiagram";
 import { LandingSection } from "../components/LandingSection";
 import { LoadingScreen } from "../components/LoadingScreen";
+import { InitialSplash } from "../components/InitialSplash";
 
 describe("Landing page, diagram, and loading screen", () => {
   it("renders loading screen with pipeline stages", () => {
@@ -15,12 +16,27 @@ describe("Landing page, diagram, and loading screen", () => {
 
   it("switches active stage details in ArchitectureDiagram", () => {
     render(<ArchitectureDiagram />);
+    expect(
+      screen.getByRole("img", { name: /8-stage LangGraph flow diagram/i }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Stage 01")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Human Approval/i }));
     expect(screen.getByText("Stage 07")).toBeInTheDocument();
     expect(
       screen.getByText("Binds base, tree, plan_hash, and report_hash."),
     ).toBeInTheDocument();
+  });
+
+  it("renders and skips InitialSplash on first visit", () => {
+    sessionStorage.clear();
+    render(<InitialSplash />);
+    expect(
+      screen.getByRole("dialog", { name: /RepoPilot AI startup splash/i }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Skip Intro" }));
+    expect(
+      screen.queryByRole("dialog", { name: /RepoPilot AI startup splash/i }),
+    ).not.toBeInTheDocument();
   });
 
   it("renders hero, illustrations, agents, guarantees, and benchmarks in LandingSection", () => {
