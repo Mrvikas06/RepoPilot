@@ -1,0 +1,22 @@
+{
+  "benchmarks": [
+    {
+      "id": "off_by_one",
+      "path": "benchmarks/repos/off_by_one",
+      "category": "bug",
+      "check_command": "pytest -q"
+    },
+    {
+      "id": "null_guard",
+      "path": "benchmarks/repos/null_guard",
+      "category": "bug",
+      "check_command": "pytest -q"
+    },
+    {
+      "id": "sql_injection",
+      "path": "benchmarks/repos/sql_injection",
+      "category": "security",
+      "check_command": "pytest -q"
+    }
+  ]
+}
