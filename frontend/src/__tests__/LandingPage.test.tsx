@@ -5,6 +5,7 @@ import { LandingSection } from "../components/LandingSection";
 import { LoadingScreen } from "../components/LoadingScreen";
 import { InitialSplash } from "../components/InitialSplash";
 import { Navbar } from "../components/Navbar";
+import { Footer } from "../components/Footer";
 import { vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
@@ -60,6 +61,15 @@ describe("Landing page, diagram, and loading screen", () => {
       screen.getByRole("button", { name: "Toggle navigation menu" }),
     );
     expect(screen.getByRole("navigation", { name: "Mobile" })).toBeInTheDocument();
+  });
+
+  it("renders Footer with contact email and support links", () => {
+    render(<Footer />);
+    expect(screen.getByText("Contact & Support")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "vikaskrsingh2106@gmail.com" }),
+    ).toHaveAttribute("href", "mailto:vikaskrsingh2106@gmail.com");
+    expect(screen.getByText("Vikas Kumar Singh")).toBeInTheDocument();
   });
 
   it("renders hero, illustrations, agents, guarantees, and benchmarks in LandingSection", () => {
