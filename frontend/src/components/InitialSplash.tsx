@@ -5,28 +5,19 @@ import { useEffect, useState } from "react";
 const BOOT_STEPS = [
   "Mounting untrusted <repo> boundary",
   "Arming --network=none sandbox",
+  "Running 5-agent verification pipeline",
   "Binding SHA-256 approval gate",
-  "Ready for human-approved PRs",
 ];
 
 export function InitialSplash() {
-  const [phase, setPhase] = useState<"hidden" | "active" | "exiting">("hidden");
+  const [phase, setPhase] = useState<"active" | "exiting" | "hidden">("active");
   const [percent, setPercent] = useState(0);
 
   useEffect(() => {
-    try {
-      if (sessionStorage.getItem("repopilot_splash_seen") === "1") {
-        return;
-      }
-      sessionStorage.setItem("repopilot_splash_seen", "1");
-    } catch {
-      return;
-    }
-
-    setPhase("active");
     const started = performance.now();
-    const duration = 1150;
+    const duration = 2600;
     let rafId = 0;
+    let exitTimer: ReturnType<typeof setTimeout> | undefined;
 
     const tick = (now: number) => {
       const elapsed = now - started;
@@ -36,12 +27,15 @@ export function InitialSplash() {
         rafId = requestAnimationFrame(tick);
       } else {
         setPhase("exiting");
-        setTimeout(() => setPhase("hidden"), 450);
+        exitTimer = setTimeout(() => setPhase("hidden"), 500);
       }
     };
 
     rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      cancelAnimationFrame(rafId);
+      if (exitTimer) clearTimeout(exitTimer);
+    };
   }, []);
 
   if (phase === "hidden") return null;
