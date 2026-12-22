@@ -119,12 +119,6 @@ npm run build
 #### Defect Benchmarks
 ![Benchmarks](screenshots/benchmarks.png)
 
-#### Execution Runs
-![Runs](screenshots/runs.png)
-
-#### Authorized Repositories
-![Repositories](screenshots/repos.png)
-
 #### GitHub Sign In
 ![Login](screenshots/login.png)
 
