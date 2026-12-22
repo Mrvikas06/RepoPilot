@@ -102,7 +102,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="bg-editorial-grid mx-auto w-full max-w-[1480px] flex-1 px-6 lg:px-10 py-8">{children}</main>
+      <main className="mx-auto w-full max-w-[1480px] flex-1 px-6 lg:px-10 py-8">{children}</main>
       <footer className="border-t border-[var(--border-subtle)] bg-[#242320] text-[#F7F1E3]">
         <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-4 px-6 lg:px-10 py-7 text-xs">
           <div className="space-y-1">
