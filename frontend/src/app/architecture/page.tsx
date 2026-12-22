@@ -14,15 +14,13 @@ export default function ArchitecturePage() {
   return (
     <div className="space-y-10">
       <div className="panel border-2 border-[var(--text-primary)] p-8">
-        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--accent)]">
-          System Architecture
-        </p>
-        <h1 className="mt-2 font-display text-4xl font-normal text-[var(--text-primary)]">
-          Separation of LLM reasoning and deterministic execution
+        <h1 className="font-display text-4xl font-normal text-[var(--text-primary)]">
+          System architecture
         </h1>
         <p className="mt-3 max-w-3xl text-sm text-[var(--text-secondary)]">
-          RepoPilot AI splits every run into typed Pydantic agent steps and deterministic
-          infrastructure gates. No LLM ever touches disk, shell, or Git credentials.
+          RepoPilot separates LLM reasoning from disk, shell, and Git execution. Agents
+          return typed schemas while deterministic Python services handle file access,
+          sandboxed checks, and Pull Requests.
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Link href="/repos" className="btn-primary px-5 py-2.5 text-xs">

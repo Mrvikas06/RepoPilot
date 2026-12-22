@@ -7,6 +7,9 @@ interface StageDetail {
   step: string;
   title: string;
   role: string;
+  modulePath: string;
+  inputs: string;
+  outputs: string;
   summary: string;
   guarantee: string;
 }
@@ -16,63 +19,84 @@ const STAGES: StageDetail[] = [
     id: "analyst",
     step: "01",
     title: "Analyst",
-    role: "LLM · Read-Only",
+    role: "Read-Only Agent",
+    modulePath: "repopilot/agents/analyst.py",
+    inputs: "Tracked UTF-8 files wrapped in <repo> tags (100 KB/file cap, 200K char total)",
+    outputs: "AnalystReport (languages, frameworks, entry points, key files)",
     summary:
-      "Maps languages, entry points, and configuration files from <repo>-wrapped context.",
+      "Reads tracked source and config files to map the project layout without trusting README claims. It produces a structured inventory of entry points and dependencies for downstream stages.",
     guarantee: "Zero disk, shell, or Git execution access.",
   },
   {
     id: "auditor",
     step: "02",
     title: "Auditor",
-    role: "LLM · Evidence-Only",
+    role: "Evidence Agent",
+    modulePath: "repopilot/agents/auditor.py",
+    inputs: "AnalystReport + repository file contents",
+    outputs: "Deduplicated Finding[] with file paths, snippets, and trigger reasoning",
     summary:
-      "Identifies real bugs, security flaws, and dead code with exact file paths and snippets.",
+      "Searches for real bugs, security flaws, and dead code. Every finding must cite an exact file path and code snippet; unconfirmed or duplicate findings are filtered out before planning.",
     guarantee: "Drops unconfirmed or duplicate findings.",
   },
   {
     id: "planner",
     step: "03",
     title: "Planner",
-    role: "LLM · Non-Overlapping",
+    role: "Task Planner",
+    modulePath: "repopilot/agents/planner.py",
+    inputs: "Confirmed Finding[] from Auditor",
+    outputs: "Non-overlapping Task[] with 1–4 word commit messages",
     summary:
-      "Splits confirmed findings into minimal, independent tasks with 3-4 word commit titles.",
+      "Groups confirmed findings into minimal, independent repair tasks. Validation rejects any plan where two tasks touch the same file or exceed the commit message length limit.",
     guarantee: "Rejects overlapping task files.",
   },
   {
     id: "engineer",
     step: "04",
     title: "Engineer",
-    role: "LLM · Bounded Edits",
+    role: "Patch Author",
+    modulePath: "repopilot/agents/engineer.py",
+    inputs: "Task[] + full contents of target files",
+    outputs: "File Edit[] + regression test files + unified diff",
     summary:
-      "Produces full file updates and regression tests strictly within the planned scope.",
+      "Generates complete updated file contents and regression tests strictly for files assigned in the plan. Edits are applied through safety checks that block unseen files, .git/, and secret paths.",
     guarantee: "Blocks unseen files, .git/, and secret paths.",
   },
   {
     id: "sandbox",
     step: "05",
     title: "Sandbox Gates",
-    role: "Deterministic · Docker",
+    role: "Docker Runner",
+    modulePath: "repopilot/verify/runner.py",
+    inputs: "Workspace copy (excluding .git and .env*) + check commands",
+    outputs: "Baseline & post-edit CheckResult (tests, lint, types, secret scan)",
     summary:
-      "Runs tests, lint, type checks, and secret scans on an isolated copy of the workspace.",
+      "Copies the modified workspace into a temporary directory and runs tests, Ruff, mypy, and secret scans inside a locked-down container. Timed-out containers are killed with docker rm -f.",
     guarantee: "--network=none, --cap-drop=ALL, optional gVisor.",
   },
   {
     id: "reviewer",
     step: "06",
     title: "Reviewer",
-    role: "LLM · Skeptical",
+    role: "Diff Reviewer",
+    modulePath: "repopilot/agents/reviewer.py",
+    inputs: "Unified diff + planned tasks + sandbox CheckResult logs",
+    outputs: "ReviewVerdict (APPROVED, APPROVED_WITH_WARNINGS, REJECTED)",
     summary:
-      "Audits the unified diff and gate outputs for regressions or weakened test assertions.",
-    guarantee: "Critical issues block approval and trigger bounded repair.",
+      "Compares the unified diff and verification logs against the original tasks to catch regressions, weakened assertions, or unsafe deletions. Critical findings block approval and trigger a bounded repair attempt.",
+    guarantee: "Critical issues block approval and trigger repair.",
   },
   {
     id: "approval",
     step: "07",
     title: "Human Approval",
-    role: "Cryptographic Hash Gate",
+    role: "Hash Gate",
+    modulePath: "repopilot/approval/gate.py",
+    inputs: "ReviewPackage (base, tree, plan_hash, report_hash, diff)",
+    outputs: "Signed ApprovalRecord or change-request feedback",
     summary:
-      "Pauses execution until you inspect the split diff and approve the exact tree and plan.",
+      "Pauses execution until a human inspects the split diff, gate logs, and commit plan. Approval succeeds only when the submitted base, tree, plan_hash, and report_hash match the reviewed package.",
     guarantee: "Binds base, tree, plan_hash, and report_hash.",
   },
   {
@@ -80,8 +104,11 @@ const STAGES: StageDetail[] = [
     step: "08",
     title: "Pull Request",
     role: "GitHub App",
+    modulePath: "repopilot/github/pr.py",
+    inputs: "Approved branch + commit groups + GitHub installation token",
+    outputs: "Feature branch commits + GitHub Pull Request URL",
     summary:
-      "Creates an isolated feature branch, commits approved groups, and opens the PR.",
+      "Rechecks the base commit, creates an isolated feature branch, commits the approved file groups, verifies the final Git tree hash, pushes without force, and opens the Pull Request.",
     guarantee: "Refuses default branch pushes.",
   },
 ];
@@ -93,16 +120,11 @@ export function ArchitectureDiagram() {
   return (
     <section className="panel p-6 md:p-8 space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--accent)]">
-            LangGraph Flow Diagram
-          </p>
-          <h2 className="mt-1 text-2xl md:text-3xl font-normal text-[var(--text-primary)]">
-            Eight deterministic stages from untrusted repo to Pull Request
-          </h2>
-        </div>
-        <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-          Click any node or card to inspect
+        <h2 className="text-2xl md:text-3xl font-normal text-[var(--text-primary)]">
+          How a run works
+        </h2>
+        <span className="font-mono text-xs text-[var(--text-muted)]">
+          Select any stage to inspect inputs, outputs, and source module
         </span>
       </div>
 
@@ -113,7 +135,6 @@ export function ArchitectureDiagram() {
           role="img"
           aria-label="RepoPilot AI 8-stage LangGraph flow diagram with bounded repair loop"
         >
-          {/* Main forward flow connectors */}
           {STAGES.slice(0, -1).map((stage, idx) => {
             const x1 = 70 + idx * 138 + 48;
             const x2 = 70 + (idx + 1) * 138 - 48;
@@ -131,7 +152,6 @@ export function ArchitectureDiagram() {
             );
           })}
 
-          {/* Bounded repair loop back-edge from Reviewer (idx 5) to Engineer (idx 3) */}
           <path
             d="M 760 104 C 760 162, 484 162, 484 104"
             fill="none"
@@ -145,10 +165,9 @@ export function ArchitectureDiagram() {
             textAnchor="middle"
             className="fill-[#6F685D] font-mono text-[10px]"
           >
-            BOUNDED REPAIR LOOP (MAX ATTEMPTS)
+            REPAIR LOOP (MAX ATTEMPTS)
           </text>
 
-          {/* Nodes */}
           {STAGES.map((stage, idx) => {
             const cx = 70 + idx * 138;
             const selected = stage.id === activeId;
@@ -213,7 +232,7 @@ export function ArchitectureDiagram() {
                   {stage.step}
                 </span>
                 <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
-                  {stage.role.split("·")[0].trim()}
+                  {stage.role}
                 </span>
               </div>
               <div className="mt-3 font-display text-xl font-normal text-[var(--text-primary)]">
@@ -224,28 +243,53 @@ export function ArchitectureDiagram() {
         })}
       </div>
 
-      <div className="panel-elevated flex flex-col gap-3 p-5 md:flex-row md:items-center md:justify-between">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2.5">
-            <span className="rounded-full bg-[var(--text-primary)] px-2.5 py-0.5 font-mono text-[11px] text-white">
+      <div className="panel-elevated p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+          <div className="flex items-center gap-3">
+            <span className="rounded-full bg-[var(--text-primary)] px-3 py-1 font-mono text-xs text-[#F6EBC8]">
               Stage {active.step}
             </span>
-            <span className="font-mono text-xs uppercase tracking-wider text-[var(--accent)]">
+            <h3 className="font-display text-2xl text-[var(--text-primary)]">
+              {active.title}
+            </h3>
+            <span className="font-mono text-xs text-[var(--accent)]">
               {active.role}
             </span>
           </div>
-          <h3 className="font-display text-xl text-[var(--text-primary)]">
-            {active.title}
-          </h3>
-          <p className="text-sm text-[var(--text-secondary)]">{active.summary}</p>
+          <code className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs text-[var(--text-primary)]">
+            {active.modulePath}
+          </code>
         </div>
-        <div className="shrink-0 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
-            Safety Guarantee
-          </p>
-          <p className="mt-0.5 font-mono text-xs font-medium text-[var(--text-primary)]">
-            {active.guarantee}
-          </p>
+
+        <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+          {active.summary}
+        </p>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+              Input
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--text-primary)]">
+              {active.inputs}
+            </p>
+          </div>
+          <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+              Output
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--text-primary)]">
+              {active.outputs}
+            </p>
+          </div>
+          <div className="rounded-[12px] border border-[#A8441C]/35 bg-[var(--bg-surface)] p-4">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--accent)]">
+              Boundary
+            </p>
+            <p className="mt-1 font-mono text-xs leading-relaxed text-[var(--text-primary)]">
+              {active.guarantee}
+            </p>
+          </div>
         </div>
       </div>
     </section>

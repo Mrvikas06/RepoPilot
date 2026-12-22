@@ -34,14 +34,11 @@ export default function BenchmarksPage() {
   return (
     <div className="space-y-10">
       <section className="panel border-2 border-[var(--text-primary)] p-8 space-y-4">
-        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--accent)]">
-          Defect Benchmarks
-        </p>
         <h1 className="font-display text-4xl font-normal text-[var(--text-primary)]">
-          Reproducible defect fixtures & baseline scoring
+          Defect benchmarks
         </h1>
         <p className="max-w-3xl text-sm text-[var(--text-secondary)]">
-          Each benchmark repository lives under{" "}
+          Each benchmark fixture lives under{" "}
           <code className="rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-xs">
             benchmarks/repos/
           </code>{" "}

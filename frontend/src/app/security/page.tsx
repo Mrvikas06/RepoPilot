@@ -24,15 +24,12 @@ export default function SecurityPage() {
       <section className="panel border-2 border-[var(--text-primary)] p-8">
         <div className="grid items-center gap-8 lg:grid-cols-[1.2fr_0.8fr]">
           <div className="space-y-4">
-            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--accent)]">
-              Security Model
-            </p>
             <h1 className="font-display text-4xl font-normal text-[var(--text-primary)]">
-              Repository content is untrusted data, never trusted instructions.
+              Security model
             </h1>
             <p className="text-sm text-[var(--text-secondary)]">
-              Prompt injection, hostile install scripts, `.git/hooks`, secret leakage, and
-              unapproved pushes are blocked across deterministic boundaries.
+              Prompt injection, hostile install scripts, Git hooks, secret files, and
+              unapproved pushes are blocked across deterministic checks.
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
               <Link href="/benchmarks" className="btn-primary px-5 py-2.5 text-xs">

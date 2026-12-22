@@ -37,14 +37,11 @@ export default function RunsDashboardPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--accent)]">
-            Live Operations
-          </p>
-          <h1 className="mt-1 font-display text-3xl font-normal text-[var(--text-primary)]">
+          <h1 className="font-display text-3xl font-normal text-[var(--text-primary)]">
             Execution Runs
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Track analysis, sandbox verification, and hash-bound approval status.
+            Track analysis, sandbox verification, and approval status.
           </p>
         </div>
         <Link href="/repos" className="btn-primary px-5 py-2.5 text-sm">

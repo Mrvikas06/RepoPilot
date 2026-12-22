@@ -199,14 +199,9 @@ export function LandingSection() {
 
       <RevealOnScroll delayMs={80}>
         <section id="security" className="space-y-6 scroll-mt-24">
-          <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--accent)]">
-              Defense In Depth
-            </p>
-            <h2 className="mt-1 text-2xl md:text-3xl font-normal text-[var(--text-primary)]">
-              Six deterministic boundaries around untrusted code
-            </h2>
-          </div>
+          <h2 className="text-2xl md:text-3xl font-normal text-[var(--text-primary)]">
+            Security boundaries
+          </h2>
 
           <div className="grid items-start gap-6 lg:grid-cols-[0.7fr_1.3fr]">
             <div className="panel card-ink-lift overflow-hidden p-4">
@@ -236,14 +231,9 @@ export function LandingSection() {
       <RevealOnScroll delayMs={100}>
         <section id="benchmarks" className="space-y-6 scroll-mt-24">
           <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--accent)]">
-                Defect Benchmarks
-              </p>
-              <h2 className="mt-1 text-2xl md:text-3xl font-normal text-[var(--text-primary)]">
-                Honest baseline evidence on reproducible defect fixtures
-              </h2>
-            </div>
+            <h2 className="text-2xl md:text-3xl font-normal text-[var(--text-primary)]">
+              Benchmark fixtures
+            </h2>
             <span className="font-mono text-xs text-[var(--text-muted)]">
               python -m benchmarks.score
             </span>

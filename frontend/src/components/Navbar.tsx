@@ -68,7 +68,7 @@ export function Navbar() {
               RepoPilot AI
             </span>
             <span className="block font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--text-muted)]">
-              v0.1 · Isolated PR Engine
+              Code Analysis & PRs
             </span>
           </div>
         </Link>

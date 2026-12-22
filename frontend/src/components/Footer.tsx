@@ -20,8 +20,8 @@ export function Footer() {
               verifies patches inside a network-disabled sandbox, and opens a Pull
               Request only after explicit human approval of the exact diff.
             </p>
-            <p className="font-mono text-[11px] uppercase tracking-wider text-[#F0A27C]">
-              Zero Unapproved Commits · Deterministic Gates
+            <p className="font-mono text-[11px] text-[#F0A27C]">
+              Sandboxed checks · Hash-bound PR approval
             </p>
           </div>
 
