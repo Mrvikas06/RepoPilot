@@ -28,13 +28,23 @@ def reset_trace_id(token: contextvars.Token[str | None]) -> None:
     _trace_id_var.reset(token)
 
 _SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
-    (re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----"), "[REDACTED_PRIVATE_KEY]"),
+    (
+        re.compile(
+            r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----"
+        ),
+        "[REDACTED_PRIVATE_KEY]",
+    ),
     (re.compile(r"\bsk-(?:proj-)?[A-Za-z0-9_-]{16,}\b"), "[REDACTED_OPENAI_KEY]"),
     (re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{16,}\b"), "[REDACTED_GITHUB_TOKEN]"),
     (re.compile(r"\bgithub_pat_[A-Za-z0-9_]{16,}\b"), "[REDACTED_GITHUB_PAT]"),
     (re.compile(r"(?i)(Bearer\s+)[A-Za-z0-9._\-+/=]{12,}"), r"\1[REDACTED]"),
     (re.compile(r"(x-access-token:)[^@\s]+(@)"), r"\1[REDACTED]\2"),
-    (re.compile(r"(?i)(?<![A-Za-z0-9_-])(api_key|secret|token|password)(\s*[=:]\s*)([^\s,;\"']+)"), r"\1\2[REDACTED]"),
+    (
+        re.compile(
+            r"(?i)(?<![A-Za-z0-9_-])(api_key|secret|token|password)(\s*[=:]\s*)([^\s,;\"']+)"
+        ),
+        r"\1\2[REDACTED]",
+    ),
 )
 
 

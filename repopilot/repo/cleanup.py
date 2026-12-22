@@ -10,7 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 
-def _handle_remove_readonly(func: Callable[[str], None], path: str, _exc: BaseException) -> None:
+def _handle_remove_readonly(func: Callable[[str], None], path: str, _exc_info: object) -> None:
     os.chmod(path, stat.S_IWRITE)
     func(path)
 
@@ -40,7 +40,7 @@ def cleanup_old_workspaces(
             continue
         mtime = entry.stat().st_mtime
         if mtime <= cutoff:
-            shutil.rmtree(entry, onexc=_handle_remove_readonly)
+            shutil.rmtree(entry, onerror=_handle_remove_readonly)
             removed.append(entry)
 
     return removed

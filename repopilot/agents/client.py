@@ -64,13 +64,22 @@ class UsageTracker:
     def check_budget(self) -> None:
         """Raise CostLimitError if token or USD budget has been exceeded."""
         total_tokens = self.total.total_tokens
-        if self.max_total_tokens and self.max_total_tokens > 0 and total_tokens > self.max_total_tokens:
+        if (
+            self.max_total_tokens
+            and self.max_total_tokens > 0
+            and total_tokens > self.max_total_tokens
+        ):
             raise CostLimitError(
                 f"Run exceeded token budget ({total_tokens} > {self.max_total_tokens})"
             )
-        if self.max_cost_usd and self.max_cost_usd > 0 and self.estimated_cost_usd > self.max_cost_usd:
+        if (
+            self.max_cost_usd
+            and self.max_cost_usd > 0
+            and self.estimated_cost_usd > self.max_cost_usd
+        ):
             raise CostLimitError(
-                f"Run exceeded cost budget (${self.estimated_cost_usd:.4f} > ${self.max_cost_usd:.4f})"
+                f"Run exceeded cost budget (${self.estimated_cost_usd:.4f} > "
+                f"${self.max_cost_usd:.4f})"
             )
 
 

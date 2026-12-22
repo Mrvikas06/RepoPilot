@@ -58,7 +58,10 @@ def test_cancel_active_run_and_reject_terminal_cancel(tmp_path: Path) -> None:
         with app.state.session_factory() as session:
             row = session.get(ExecutionRun, run_id)
             assert row is not None and row.status == "CANCELLED"
-            events = [e.event_type for e in session.query(AuditEventRecord).filter_by(run_id=run_id)]
+            events = [
+                e.event_type
+                for e in session.query(AuditEventRecord).filter_by(run_id=run_id)
+            ]
             assert "RUN_CANCELLED" in events
 
         # Repository is unlocked for a new run

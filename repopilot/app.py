@@ -1,8 +1,8 @@
 """FastAPI application factory."""
 
+import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-import uuid
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
