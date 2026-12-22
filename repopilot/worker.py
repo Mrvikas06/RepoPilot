@@ -61,7 +61,7 @@ class RunWorker:
     def _execute_job(self, run_id: str, payload: dict[str, Any]) -> None:
         with self._session_factory() as session:
             run = session.get(ExecutionRun, run_id)
-            if run is None or run.status == "CANCELLED" or self.is_cancelled(run_id):
+            if run is None or run.status != "QUEUED" or self.is_cancelled(run_id):
                 return
             run.status = "RUNNING"
             session.add(AuditEventRecord(run_id=run_id, event_type="RUN_STARTED"))
